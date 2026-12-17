@@ -271,6 +271,121 @@ function hojaAtipicos(libro, datos) {
   sheet.views = [{ state: "frozen", ySplit: 3 }];
 }
 
+/**
+ * Hoja 5: cada pedido en una fila, con mes y solicitante. Con el filtro de
+ * Producto se responde "cuantos guantes se pidieron, cuando y quien".
+ */
+function hojaPedidosDetalle(libro, pedidos) {
+  const sheet = libro.addWorksheet("Pedidos (detalle)");
+  const cols = [
+    "Fecha",
+    "Mes",
+    "Producto",
+    "Cantidad",
+    "Unidad",
+    "Solicitante",
+    "Equipo",
+    "N° solicitud",
+    "Nombre escrito",
+  ];
+
+  titulo(sheet, "Todos los pedidos del período", cols.length);
+  meta(
+    sheet,
+    "Una fila por producto pedido. Usa el filtro de \"Producto\" (por ejemplo, contiene \"guante\") " +
+      "para ver un producto puntual.",
+    cols.length,
+    2
+  );
+  encabezados(sheet, cols, 3);
+
+  if (!pedidos.length) {
+    filaDatos(sheet, ["No hay pedidos en el período."], 4, false);
+    sheet.mergeCells(4, 1, 4, cols.length);
+  } else {
+    pedidos.forEach((p, i) => {
+      filaDatos(
+        sheet,
+        [
+          p.fecha_corta,
+          p.mes,
+          p.producto,
+          p.cantidad,
+          p.unidad,
+          p.solicitante,
+          p.equipo,
+          p.solicitud_id,
+          p.nombre_escrito,
+        ],
+        i + 4,
+        i % 2 === 1
+      );
+    });
+  }
+
+  anchos(sheet, [12, 16, 32, 11, 10, 26, 20, 13, 30]);
+  sheet.views = [{ state: "frozen", ySplit: 3 }];
+  sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: cols.length } };
+}
+
+/**
+ * Hoja 6: la tabla cruzada que pide la secretaria: por producto y solicitante,
+ * cuanto se pidio cada mes. Va separada por producto para no sumar guantes con
+ * litros de aceite.
+ */
+function hojaPorSolicitanteMes(libro, pedidos) {
+  const sheet = libro.addWorksheet("Por solicitante y mes");
+
+  const meses = new Map();
+  const filas = new Map();
+  for (const p of pedidos) {
+    if (p.mes_clave) meses.set(p.mes_clave, p.mes);
+    const clave = `${p.producto}\u0000${p.solicitante}`;
+    if (!filas.has(clave)) {
+      filas.set(clave, { producto: p.producto, solicitante: p.solicitante, porMes: {}, total: 0 });
+    }
+    const fila = filas.get(clave);
+    fila.porMes[p.mes_clave] = (fila.porMes[p.mes_clave] || 0) + p.cantidad;
+    fila.total += p.cantidad;
+  }
+
+  const clavesMes = [...meses.keys()].sort();
+  const cols = ["Producto", "Solicitante", ...clavesMes.map((c) => meses.get(c)), "Total"];
+
+  titulo(sheet, "Pedidos por solicitante y mes", cols.length);
+  meta(
+    sheet,
+    "Unidades pedidas por cada persona, mes a mes. Filtra la columna \"Producto\" para ver uno puntual.",
+    cols.length,
+    2
+  );
+  encabezados(sheet, cols, 3);
+
+  const ordenadas = [...filas.values()].sort(
+    (a, b) =>
+      a.producto.localeCompare(b.producto, "es") || b.total - a.total
+  );
+
+  if (!ordenadas.length) {
+    filaDatos(sheet, ["No hay pedidos en el período."], 4, false);
+    sheet.mergeCells(4, 1, 4, cols.length);
+  } else {
+    ordenadas.forEach((f, i) => {
+      const row = filaDatos(
+        sheet,
+        [f.producto, f.solicitante, ...clavesMes.map((c) => f.porMes[c] || 0), f.total],
+        i + 4,
+        i % 2 === 1
+      );
+      row.getCell(cols.length).font = { bold: true };
+    });
+  }
+
+  anchos(sheet, [32, 26, ...clavesMes.map(() => 13), 11]);
+  sheet.views = [{ state: "frozen", xSplit: 2, ySplit: 3 }];
+  sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: cols.length } };
+}
+
 function nombreArchivo(filtros) {
   const desde = (filtros.fechaDesde || "inicio").replaceAll("-", "");
   const hasta = (filtros.fechaHasta || "hoy").replaceAll("-", "");
@@ -278,7 +393,10 @@ function nombreArchivo(filtros) {
 }
 
 async function exportConsumoExcel(actor, filtros = {}) {
-  const datos = await consumoService.getConsumo(actor, filtros);
+  const [datos, pedidos] = await Promise.all([
+    consumoService.getConsumo(actor, filtros),
+    consumoService.getPedidosDetalle(actor, filtros),
+  ]);
 
   const libro = new ExcelJS.Workbook();
   libro.creator = "Portal de Solicitudes";
@@ -288,6 +406,8 @@ async function exportConsumoExcel(actor, filtros = {}) {
   hojaEvolucion(libro, datos);
   hojaEquipos(libro, datos);
   hojaAtipicos(libro, datos);
+  hojaPedidosDetalle(libro, pedidos);
+  hojaPorSolicitanteMes(libro, pedidos);
 
   const buffer = await libro.xlsx.writeBuffer();
   return { buffer, fileName: nombreArchivo(filtros) };
@@ -295,4 +415,7 @@ async function exportConsumoExcel(actor, filtros = {}) {
 
 module.exports = {
   exportConsumoExcel,
+  // Expuestas para las pruebas.
+  hojaPedidosDetalle,
+  hojaPorSolicitanteMes,
 };

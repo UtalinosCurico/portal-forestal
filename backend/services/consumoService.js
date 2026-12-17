@@ -124,6 +124,7 @@ function recolectarPedidos(solicitudes, alias, agrupacion) {
         fecha_corta: periodos.fechaCorta(solicitud.created_at),
         periodo: periodo?.clave || "",
         nombre_escrito: nombreCrudo,
+        unidad: unidad || "",
       });
     }
 
@@ -518,7 +519,55 @@ async function getPedidosDeProducto(actor, filters = {}) {
   };
 }
 
+/**
+ * Todos los pedidos del periodo, uno por fila, con el mes y quien los pidio.
+ * Responde "cuantos X se pidieron este anio, por mes y por persona", que el
+ * resumen por producto no deja ver. Solo lo usa la exportacion a Excel: en
+ * pantalla seria una lista demasiado larga.
+ */
+async function getPedidosDetalle(actor, filters = {}) {
+  const [solicitudes, alias] = await Promise.all([
+    solicitudesService.listSolicitudesForExport(actor, filters),
+    productoAliasService.buildResolver(),
+  ]);
+
+  const { productos } = recolectarPedidos(solicitudes, alias, "mes");
+
+  const pedidos = [];
+  for (const [clave, registro] of productos) {
+    const nombre =
+      alias.nombrePersonalizadoDe(clave) ||
+      alias.nombreDe(clave) ||
+      pickNombreVisible(
+        [...registro.variantes.entries()].map(([nombre_, conteo]) => ({ nombre: nombre_, conteo }))
+      ) ||
+      clave;
+
+    for (const p of registro.pedidos) {
+      const periodo = periodos.periodoDe(p.fecha, "mes");
+      pedidos.push({
+        producto: nombre,
+        clave,
+        mes_clave: periodo?.clave || "",
+        mes: periodo?.etiqueta || "",
+        fecha: p.fecha,
+        fecha_corta: p.fecha_corta,
+        cantidad: p.cantidad,
+        unidad: p.unidad,
+        equipo: p.equipo,
+        solicitante: p.solicitante,
+        solicitud_id: p.solicitud_id,
+        nombre_escrito: p.nombre_escrito,
+      });
+    }
+  }
+
+  pedidos.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  return pedidos;
+}
+
 module.exports = {
   getConsumo,
   getPedidosDeProducto,
+  getPedidosDetalle,
 };
