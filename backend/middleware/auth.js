@@ -54,7 +54,7 @@ async function resolveUserFromToken(token) {
   const user = await findUserById(payload.sub);
 
   if (!user || !normalizeBoolean(user.activo ?? user.active) || normalizeBoolean(user.archivado)) {
-    throw new HttpError(401, "Usuario invalido o inactivo");
+    throw new HttpError(401, "Usuario inválido o inactivo");
   }
 
   return user;
@@ -69,7 +69,7 @@ async function authenticate(req, res, next) {
     req.user = user;
     next();
   } catch (error) {
-    next(error instanceof HttpError ? error : new HttpError(401, "Token invalido o expirado"));
+    next(error instanceof HttpError ? error : new HttpError(401, "Tu sesión venció. Ingresa de nuevo."));
   }
 }
 

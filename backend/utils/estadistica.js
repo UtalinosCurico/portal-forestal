@@ -214,7 +214,7 @@ function calcularTendencia(valoresEnOrden = []) {
 
   if (!promInicio) {
     return promFin > 0
-      ? { direccion: "sube", variacion: 100, etiqueta: "Empezo a consumirse" }
+      ? { direccion: "sube", variacion: 100, etiqueta: "Empezó a consumirse" }
       : { direccion: "estable", variacion: 0, etiqueta: "Sin movimiento" };
   }
 
@@ -225,8 +225,8 @@ function calcularTendencia(valoresEnOrden = []) {
   }
 
   return variacion > 0
-    ? { direccion: "sube", variacion, etiqueta: `Subio ${variacion}%` }
-    : { direccion: "baja", variacion, etiqueta: `Bajo ${Math.abs(variacion)}%` };
+    ? { direccion: "sube", variacion, etiqueta: `Subió ${variacion}%` }
+    : { direccion: "baja", variacion, etiqueta: `Bajó ${Math.abs(variacion)}%` };
 }
 
 /**

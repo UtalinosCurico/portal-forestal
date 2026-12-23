@@ -185,18 +185,16 @@ async function getConsumo(actor, filters = {}) {
     solicitudesConsideradasCrudas,
   } = recolectarPedidos(solicitudes, alias, agrupacion);
 
-  const clavesPeriodo = [...periodosVistos.keys()].sort();
-  const etiquetasPeriodo = clavesPeriodo.map((clave) => periodosVistos.get(clave).etiqueta);
-
   // El ultimo periodo casi siempre esta a medias: si se pide "este mes", el mes
   // en curso lleva pocos dias. Contarlo como un periodo completo hace que
   // siempre parezca una caida. Se muestra en el grafico pero no se usa para
   // calcular stock ni tendencia.
-  const hasta = filters.fechaHasta ? periodos.aFecha(`${filters.fechaHasta} 23:59:59`) : null;
+  const hasta = periodos.finDelDia(filters.fechaHasta);
   const corte = hasta && hasta < new Date() ? hasta : new Date();
-  const ultimaClave = clavesPeriodo[clavesPeriodo.length - 1];
-  const periodoIncompleto =
-    ultimaClave && periodosVistos.get(ultimaClave).fin > corte ? ultimaClave : null;
+  const enPeriodos = periodos.completar(periodosVistos.values(), agrupacion, corte);
+  const clavesPeriodo = enPeriodos.map(({ clave }) => clave);
+  const ultimo = enPeriodos.at(-1);
+  const periodoIncompleto = ultimo?.fin > corte ? ultimo.clave : null;
 
   const clavesCompletas = clavesPeriodo.filter((c) => c !== periodoIncompleto);
 
@@ -371,13 +369,11 @@ async function getConsumo(actor, filters = {}) {
       hasta: filters.fechaHasta || null,
       agrupacion,
       claves: clavesPeriodo,
-      etiquetas: etiquetasPeriodo,
+      etiquetas: enPeriodos.map(({ etiqueta }) => etiqueta),
       // Se avisa cual esta a medias para que el grafico lo marque y nadie lea
       // una caida donde solo faltan dias por transcurrir.
       incompleto: periodoIncompleto,
-      etiqueta_incompleto: periodoIncompleto
-        ? periodosVistos.get(periodoIncompleto).etiqueta
-        : null,
+      etiqueta_incompleto: periodoIncompleto ? ultimo.etiqueta : null,
     },
     totales: {
       productos_distintos: filas.length,
@@ -500,7 +496,7 @@ async function getPedidosDeProducto(actor, filters = {}) {
     claveBuscada;
 
   const pedidos = [...registro.pedidos]
-    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .sort((a, b) => periodos.instante(b.fecha) - periodos.instante(a.fecha))
     .map((p) => ({
       solicitud_id: p.solicitud_id,
       fecha: p.fecha,
@@ -562,7 +558,7 @@ async function getPedidosDetalle(actor, filters = {}) {
     }
   }
 
-  pedidos.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  pedidos.sort((a, b) => periodos.instante(a.fecha) - periodos.instante(b.fecha));
   return pedidos;
 }
 

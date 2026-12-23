@@ -24,7 +24,7 @@ router.get(
 router.post(
   "/repair-consistency",
   asyncHandler(async (req, res) => {
-    const result = await repairSolicitudConsistency();
+    const result = await repairSolicitudConsistency(req.user);
     res.json({ status: "ok", ...result });
   })
 );
@@ -34,7 +34,7 @@ router.get(
   "/check-consistency/:id",
   asyncHandler(async (req, res) => {
     const result = await checkSolicitudConsistency(Number(req.params.id));
-    if (!result) return res.status(404).json({ status: "error", mensaje: "Solicitud no encontrada" });
+    if (!result) return res.status(404).json({ status: "error", mensaje: "Esa solicitud ya no existe." });
     res.json({ status: "ok", ...result });
   })
 );

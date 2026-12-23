@@ -112,7 +112,7 @@ function resolveEmpresaFilter(actor, filters = {}) {
 
   const normalized = normalizeEmpresa(raw);
   if (!normalized) {
-    throw new HttpError(400, "empresa invalida");
+    throw new HttpError(400, "Esa empresa no existe.");
   }
   return normalized;
 }
@@ -230,7 +230,7 @@ async function listEmpresasVisibles(actor) {
 async function setEmpresaDeEquipo(equipoId, empresaId) {
   const empresa = normalizeEmpresa(empresaId);
   if (!empresa) {
-    throw new HttpError(400, "empresa invalida");
+    throw new HttpError(400, "Esa empresa no existe.");
   }
 
   await run("UPDATE equipos SET empresa = ? WHERE id = ?", [empresa, Number(equipoId)]);

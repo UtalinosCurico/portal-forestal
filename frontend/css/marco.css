@@ -1,0 +1,1045 @@
+/* Lo que rodea a las pantallas: el arranque, el ingreso, la banda de arriba, la
+   barra del celular y lo que se abre desde ellas. */
+
+/* <html data-sesion> dice que se ve: abriendo, sin-red, fuera o dentro. */
+[data-sesion="abriendo"] :is(.acceso, .portal),
+[data-sesion="sin-red"] :is(.acceso, .portal),
+[data-sesion="fuera"] :is(.arranque, .portal),
+[data-sesion="dentro"] :is(.arranque, .acceso) {
+  display: none;
+}
+
+/* ── Arranque ────────────────────────────────────────────────────────────── */
+
+.arranque {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  color: var(--texto-suave);
+  text-align: center;
+  /* Si abre al tiro no alcanza a verse: seria un parpadeo. */
+  animation: aparecer 200ms 250ms both;
+}
+
+.arranque a {
+  /* Sin JavaScript tampoco queda sin salida: aparece sola si algo fallo. */
+  animation: aparecer 300ms 12s both;
+}
+
+[data-sesion="sin-red"] .arranque a {
+  animation: none;
+}
+
+/* ── Ingreso ─────────────────────────────────────────────────────────────── */
+
+.acceso {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.acceso-caja {
+  display: grid;
+  gap: 16px;
+  width: min(380px, 100%);
+}
+
+.acceso-caja > img {
+  margin-bottom: 2px;
+}
+
+.acceso-caja h1 {
+  margin-bottom: 6px;
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
+}
+
+.acceso-aviso {
+  color: var(--texto-2);
+}
+
+.acceso-ayuda {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 1000px) {
+  .acceso-caja {
+    width: 420px;
+    padding: 36px 40px 32px;
+    border: 1px solid var(--linea);
+    border-radius: 18px;
+    background: var(--superficie);
+  }
+}
+
+/* ── Esqueleto del portal ────────────────────────────────────────────────── */
+
+@media (min-width: 1000px) {
+  .portal {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / var(--ancho-menu) minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .contenido {
+    grid-area: 2 / 2;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .barra {
+    display: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .portal {
+    min-height: 100dvh;
+    padding-top: calc(var(--alto-banda) + env(safe-area-inset-top));
+    padding-bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom));
+  }
+
+  html.con-franja .portal {
+    padding-top: calc(var(--alto-banda) + 34px + env(safe-area-inset-top));
+  }
+
+  .solo-pc {
+    display: none !important;
+  }
+}
+
+/* position: lo invisible (textos para lectores de pantalla) va en posicion
+   absoluta y, sin esto, alargaba la pagina entera. */
+.contenido {
+  position: relative;
+  outline: none;
+}
+
+/* Las pantallas de una columna: Inicio, Usuarios, Reportes. */
+.pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+}
+
+@media (max-width: 999px) {
+  .pagina {
+    gap: 16px;
+    padding: 16px 16px 28px;
+  }
+}
+
+/* ── Menu del costado (en el celular, la banda de arriba) ─────────────────── */
+
+.banda {
+  z-index: 30;
+  display: flex;
+  background: var(--banda);
+  color: #fff;
+}
+
+.banda :focus-visible {
+  outline-color: #fff;
+}
+
+.banda-marca {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: 10px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.banda-marca strong {
+  font-size: 1.0625rem;
+  line-height: 1.2;
+}
+
+.banda-empresa,
+.banda-buscar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.banda-empresa:hover,
+.banda-empresa[aria-expanded="true"],
+.banda-buscar:hover {
+  background: rgb(255 255 255 / 0.17);
+}
+
+.banda-empresa .punto {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.16);
+}
+
+.punto-nuevo {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f0b429;
+  box-shadow: 0 0 0 2px var(--banda);
+}
+
+@media (min-width: 1000px) {
+  .banda {
+    grid-area: 1 / 1 / -1 / 2;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 14px 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .banda-marca {
+    flex: none;
+    margin-bottom: 8px;
+    padding: 0 6px;
+  }
+
+  .banda-marca img {
+    width: 38px;
+    height: 38px;
+  }
+
+  .banda-empresa,
+  .banda-buscar {
+    flex: none;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .banda-empresa > span,
+  .banda-buscar > span {
+    flex: 1;
+  }
+
+  .banda-buscar {
+    background: none;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+    color: rgb(255 255 255 / 0.82);
+    font-weight: 500;
+  }
+
+  .banda-buscar kbd {
+    padding: 1px 7px;
+    border: 1px solid rgb(255 255 255 / 0.26);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.75rem;
+  }
+
+  .banda-nav,
+  .banda-pie {
+    display: grid;
+    gap: 3px;
+  }
+
+  .banda-nav {
+    margin-top: 8px;
+  }
+
+  .banda-pie {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+
+  .banda-nav a,
+  .banda-boton {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 43px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 11px;
+    background: none;
+    color: rgb(255 255 255 / 0.84);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    transition: background-color var(--movimiento);
+  }
+
+  .banda-boton > .icono {
+    margin-inline: -1px;
+  }
+
+  .banda-nav a:hover,
+  .banda-boton:hover {
+    background: rgb(255 255 255 / 0.09);
+    color: #fff;
+  }
+
+  .banda-nav a[aria-current="page"] {
+    background: #fff;
+    color: var(--banda);
+  }
+
+  .banda .contador {
+    margin-left: auto;
+  }
+
+  .banda-nav .contador {
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+  }
+
+  .banda-nav [aria-current="page"] .contador {
+    background: var(--boton);
+  }
+
+  .banda-cuenta {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    margin-top: 7px;
+    padding: 12px 6px 6px;
+    border: 0;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
+    background: none;
+    color: #fff;
+    text-align: left;
+  }
+
+  .banda-cuenta .avatar {
+    position: relative;
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
+  }
+
+  .banda-cuenta:hover .avatar {
+    background: rgb(255 255 255 / 0.28);
+  }
+
+  .banda-cuenta > span {
+    min-width: 0;
+  }
+
+  .banda-cuenta :is(strong, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .banda-cuenta strong {
+    font-size: 0.90625rem;
+    font-weight: 650;
+  }
+
+  .banda-cuenta small {
+    color: rgb(255 255 255 / 0.7);
+    font-size: 0.8125rem;
+  }
+}
+
+/* En pantallas bajas todo el menu cabe sin desplazarse. */
+@media (min-width: 1000px) and (max-height: 720px) {
+  .banda {
+    gap: 7px;
+    padding-block: 14px 8px;
+  }
+
+  .banda-marca,
+  .banda-nav {
+    margin-block: 0 4px;
+  }
+
+  .banda :is(.banda-empresa, .banda-buscar, .banda-nav a, .banda-boton) {
+    min-height: 38px;
+  }
+
+  .banda-pie {
+    padding-top: 0;
+  }
+
+  .banda-cuenta {
+    margin-top: 4px;
+    padding-block: 9px 2px;
+  }
+}
+
+/* Con poco ancho quedan los iconos; el nombre aparece al pasar por encima. */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .banda :is(.banda-marca strong, .banda-empresa > span, .banda-empresa > .icono, kbd),
+  .banda :is(.banda-buscar, .banda-nav a, .banda-boton, .banda-cuenta) > span {
+    display: none;
+  }
+
+  .banda-marca {
+    padding: 0 5px;
+  }
+
+  .banda :is(.banda-empresa, .banda-buscar, .banda-nav a, .banda-boton) {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .banda-cuenta {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .banda .contador {
+    position: absolute;
+    top: 2px;
+    left: 27px;
+    min-width: 17px;
+    height: 17px;
+    margin: 0;
+    padding: 0 4px;
+    background: var(--mal-solido);
+    color: #fff;
+    font-size: 0.6875rem;
+  }
+}
+
+@media (max-width: 999px) {
+  .banda {
+    position: fixed;
+    inset: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    height: calc(var(--alto-banda) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0 14px;
+  }
+
+  .banda-marca {
+    margin: -8px;
+    padding: 8px;
+  }
+
+  .banda-marca img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .banda-nav,
+  .banda-empresa .punto,
+  .banda-buscar :is(span, kbd) {
+    display: none;
+  }
+
+  .banda-empresa {
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px 0 13px;
+    font-size: 0.90625rem;
+  }
+
+  .banda-buscar {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    background: none;
+  }
+}
+
+/* Con la empresa a la vista, el nombre del portal sobra. */
+@media (max-width: 420px) {
+  .banda:has(.banda-empresa:not(.hidden)) .banda-marca strong {
+    display: none;
+  }
+}
+
+/* ── Barra del celular ───────────────────────────────────────────────────── */
+
+@media (max-width: 999px) {
+  .barra {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    height: calc(var(--alto-barra) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--linea);
+    background: var(--superficie);
+  }
+
+  .barra > * {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--texto-suave);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .barra > [aria-current="page"] {
+    color: var(--acento-texto);
+    font-weight: 700;
+  }
+
+  .barra .contador {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 6px);
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    box-shadow: 0 0 0 2px var(--superficie);
+    font-size: 0.6875rem;
+  }
+
+  .barra .punto-nuevo {
+    top: 8px;
+    left: calc(50% + 8px);
+    right: auto;
+    box-shadow: 0 0 0 2px var(--superficie);
+  }
+
+  .barra > .barra-pedir {
+    justify-self: center;
+    width: 56px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--boton);
+    color: #fff;
+    gap: 0;
+  }
+}
+
+/* ── Franja de conexion ──────────────────────────────────────────────────── */
+
+.franja {
+  grid-area: 1 / 2;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 16px;
+  background: #fbe3b3;
+  color: #573400;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.franja button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+@media (max-width: 999px) {
+  .franja {
+    position: fixed;
+    inset: calc(var(--alto-banda) + env(safe-area-inset-top)) 0 auto;
+    padding: 0 10px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* ── Invitacion a instalar ───────────────────────────────────────────────── */
+
+.invitacion {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--alto-barra) + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  padding: 8px 6px 8px 16px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  font-size: 0.875rem;
+}
+
+.invitacion p {
+  flex: 1;
+}
+
+@media (max-width: 999px) {
+  .invitacion {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + var(--alto-barra) + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+
+  /* Dentro de una solicitud taparia el boton principal. */
+  [data-pantalla] .invitacion {
+    display: none;
+  }
+}
+
+/* ── Pantalla completa en el celular ─────────────────────────────────────── */
+
+/* Una solicitud abierta o un pedido usan todo el telefono, con su propia
+   cabecera y su boton abajo. */
+@media (max-width: 999px) {
+  [data-pantalla] {
+    --alto-barra: 0px;
+    --alto-banda: 0px;
+  }
+
+  [data-pantalla] :is(.banda, .barra) {
+    display: none;
+  }
+}
+
+/* ── Buscador del portal ─────────────────────────────────────────────────── */
+
+.ventana-buscador .ventana-cabeza {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  padding: 10px;
+}
+
+.ventana-buscador .ventana-cabeza > div {
+  display: none;
+}
+
+.ventana-buscador .ventana-cuerpo {
+  padding: 0;
+}
+
+.ventana-buscador .buscador > input:not([type="checkbox"], [type="radio"]) {
+  height: 60px;
+  padding: 0 60px 0 52px;
+  border: 0;
+  border-bottom: 1px solid var(--linea);
+  border-radius: var(--radio-grande) var(--radio-grande) 0 0;
+  box-shadow: none;
+  font-size: 1.0625rem;
+}
+
+.ventana-buscador .buscador > .icono {
+  left: 20px;
+}
+
+.resultados {
+  padding: 8px;
+}
+
+.resultados:empty {
+  display: none;
+}
+
+.resultados h3 {
+  padding: 8px 12px 4px;
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.resultado > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.resultado strong {
+  display: block;
+  font-weight: 650;
+}
+
+.resultado small {
+  color: var(--texto-suave);
+  font-size: 0.84375rem;
+}
+
+.resultado:hover,
+.resultado:focus-visible {
+  outline: none;
+  background: var(--acento-suave);
+}
+
+.resultados-vacio {
+  padding: 18px 12px;
+  color: var(--texto-suave);
+}
+
+/* ── Avisos ──────────────────────────────────────────────────────────────── */
+
+.ventana:has(.avisos-lista) .ventana-cuerpo {
+  padding: 14px;
+  background: var(--fondo);
+}
+
+.avisos-acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px -4px 6px;
+}
+
+.aviso {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  box-shadow: var(--sombra-tarjeta);
+  text-align: left;
+  transition: box-shadow var(--movimiento);
+}
+
+.aviso + .aviso {
+  margin-top: 10px;
+}
+
+.aviso:hover {
+  box-shadow: 0 0 0 1.5px var(--acento-linea), var(--sombra-tarjeta);
+}
+
+/* Lo que falta leer se nota por el punto y el titulo, no por pintar todo. */
+.avisos-lista .aviso.sin-leer strong::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--acento);
+  vertical-align: 1px;
+}
+
+.avisos-lista .aviso:not(.sin-leer) strong {
+  color: var(--texto-2);
+  font-weight: 550;
+}
+
+.aviso-cabeza {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.aviso-cabeza strong {
+  flex: 1;
+  font-weight: 650;
+}
+
+.aviso-cabeza time,
+.aviso-pie {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+.aviso-detalle {
+  color: var(--texto-2);
+  font-size: 0.875rem;
+}
+
+.aviso-pie em {
+  font-style: normal;
+}
+
+.aviso-pie em::before {
+  content: " · ";
+}
+
+.avisos-equipo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.avisos-equipo:empty {
+  display: none;
+}
+
+.avisos-equipo > div:first-child {
+  flex: 1 1 200px;
+}
+
+.avisos-equipo p {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+/* ── Acciones por enviar ─────────────────────────────────────────────────── */
+
+.cola article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--linea);
+}
+
+.cola article:first-child {
+  border-top: 0;
+}
+
+.cola article > div {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.cola-botones {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cola strong {
+  display: block;
+  font-weight: 600;
+}
+
+.cola p {
+  color: var(--texto-2);
+  overflow-wrap: anywhere;
+}
+
+.cola small {
+  color: var(--texto-suave);
+}
+
+.cola .cola-rechazo {
+  color: var(--mal-texto);
+}
+
+/* ── PumAI ───────────────────────────────────────────────────────────────── */
+
+.asistente {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  height: min(620px, calc(100dvh - var(--alto-banda) - 32px));
+  border: 1px solid var(--linea);
+  border-radius: 16px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  animation: subir 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.asistente > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.asistente > header h2 {
+  flex: 1;
+  font-size: 1rem;
+}
+
+.asistente-marca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--boton);
+  color: #fff;
+}
+
+.ventana-cabeza > .asistente-marca {
+  margin-top: 4px;
+}
+
+.charla {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.charla-mensajes {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.charla-mensajes > article {
+  max-width: 88%;
+  padding: 9px 13px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--fondo);
+  overflow-wrap: anywhere;
+}
+
+.charla-mensajes > .es-mia {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px;
+  background: var(--boton);
+  color: #fff;
+}
+
+.charla-mensajes p + p,
+.charla-mensajes ul {
+  margin-top: 6px;
+}
+
+.charla-mensajes li {
+  margin-left: 18px;
+  list-style: disc;
+}
+
+.charla-pensando {
+  display: flex;
+  gap: 5px;
+}
+
+.charla-pensando i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--neutro-punto);
+  animation: latido 600ms ease-in-out infinite alternate;
+}
+
+.charla-pensando i:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.charla-pensando i:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.charla > form,
+.redactar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--linea);
+}
+
+.charla textarea {
+  min-height: var(--alto-control);
+  max-height: 130px;
+  padding: 9px 12px;
+  resize: none;
+}
+
+.charla form .boton {
+  flex: none;
+  width: var(--alto-control);
+  padding: 0;
+}
+
+.ventana:has(.charla) .ventana-cuerpo {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ventana:has(.charla) .charla > form {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+/* ── Novedades y feedback ────────────────────────────────────────────────── */
+
+.publicaciones > article {
+  padding: 14px 0;
+  border-top: 1px solid var(--linea);
+}
+
+.publicaciones > article:first-child {
+  border-top: 0;
+}
+
+.publicaciones h3 {
+  font-size: 0.96875rem;
+}
+
+.publicaciones article > p {
+  margin-top: 4px;
+  color: var(--texto-2);
+  white-space: pre-line;
+}
+
+.publicaciones footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+.publicaciones footer > span {
+  flex: 1;
+}
+
+.publicaciones .es-nueva h3::after {
+  content: "Nuevo";
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--acento-suave);
+  color: var(--acento-texto);
+  font-size: 0.75rem;
+  vertical-align: 1px;
+}
+
+.formulario {
+  display: grid;
+  gap: 14px;
+}

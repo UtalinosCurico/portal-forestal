@@ -61,11 +61,11 @@ function createToken(user) {
 async function login(email, password, { ip = "" } = {}) {
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail || !password) {
-    throw new HttpError(400, "Email y contrasena son obligatorios");
+    throw new HttpError(400, "Escribe tu correo y tu contraseña.");
   }
 
   if (!validateEmail(normalizedEmail)) {
-    throw new HttpError(400, "Email invalido");
+    throw new HttpError(400, "Ese correo no es válido.");
   }
 
   // Freno a la fuerza bruta: se revisa antes de buscar al usuario y de mirar
@@ -89,7 +89,7 @@ async function login(email, password, { ip = "" } = {}) {
 
   if (!cuentaHabilitada || !isValidPassword) {
     await loginIntentos.registrarFallo(intento);
-    throw new HttpError(401, "Credenciales invalidas");
+    throw new HttpError(401, "El correo o la contraseña no coinciden.");
   }
 
   await loginIntentos.registrarExito(intento);
@@ -116,7 +116,7 @@ async function refreshSession(userId) {
   const user = await findUserById(userId);
 
   if (!user || !normalizeBoolean(user.activo) || normalizeBoolean(user.archivado)) {
-    throw new HttpError(401, "Usuario invalido o inactivo");
+    throw new HttpError(401, "Usuario inválido o inactivo");
   }
 
   return {

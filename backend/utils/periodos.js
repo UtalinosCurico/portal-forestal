@@ -4,22 +4,33 @@
 // semana: se pide el lunes, se despacha el miercoles. Por eso se puede agrupar
 // de las dos formas.
 
+const { formatChileDateKey, parseDateValue } = require("./dateTime");
+
 const NOMBRE_MESES = [
   "ene", "feb", "mar", "abr", "may", "jun",
   "jul", "ago", "sep", "oct", "nov", "dic",
 ];
 
-/** Las fechas vienen como 'YYYY-MM-DD HH:MM:SS' desde SQLite y como Date desde PG. */
-function aFecha(valor) {
-  if (valor instanceof Date) {
-    return Number.isNaN(valor.getTime()) ? null : valor;
-  }
-  const texto = String(valor || "").trim();
-  if (!texto) return null;
-  // Se interpreta como hora local para que un pedido del lunes temprano no
-  // caiga en la semana anterior por corrimiento de zona horaria.
-  const fecha = new Date(texto.replace(" ", "T"));
-  return Number.isNaN(fecha.getTime()) ? null : fecha;
+/**
+ * El dia de Chile en que paso algo, puesto al mediodia para que ningun cambio
+ * de hora lo corra. La base guarda en UTC: leido tal cual, un pedido del domingo
+ * a las 22:00 se contaba el lunes, en la semana siguiente.
+ */
+function diaDe(valor) {
+  const clave = formatChileDateKey(valor);
+  if (!clave) return null;
+  const [ano, mes, dia] = clave.split("-").map(Number);
+  return new Date(ano, mes - 1, dia, 12);
+}
+
+/** Para ordenar: PostgreSQL entrega Date y SQLite texto; comparados como texto, un Date se ordena por el nombre del dia. */
+const instante = (valor) => parseDateValue(valor)?.getTime() || 0;
+
+/** El ultimo instante de un dia. */
+function finDelDia(valor) {
+  const dia = diaDe(valor);
+  dia?.setHours(23, 59, 59, 999);
+  return dia;
 }
 
 function dosDigitos(n) {
@@ -83,7 +94,7 @@ function etiquetaSemana(clave, lunes) {
  * @param {"mes"|"semana"} agrupacion
  */
 function periodoDe(valorFecha, agrupacion = "mes") {
-  const fecha = aFecha(valorFecha);
+  const fecha = diaDe(valorFecha);
   if (!fecha) {
     return null;
   }
@@ -103,20 +114,44 @@ function periodoDe(valorFecha, agrupacion = "mes") {
   return { clave, etiqueta: etiquetaMes(clave), fin };
 }
 
+/**
+ * Todos los periodos desde el primero con pedidos hasta `corte`, tambien los que
+ * no tuvieron ninguno. Saltarselos dejaba lo tipico inflado: un equipo que pide
+ * semana por medio parecia pedir todas.
+ */
+function completar(vistos, agrupacion, corte) {
+  const enOrden = [...vistos].sort((a, b) => a.fin - b.fin);
+  if (!enOrden.length) {
+    return [];
+  }
+  const limite = Math.max(corte.getTime(), enOrden.at(-1).fin.getTime());
+  const todos = [enOrden[0]];
+  for (;;) {
+    const comienzo = new Date(todos.at(-1).fin.getTime() + 1);
+    if (comienzo.getTime() > limite) {
+      return todos;
+    }
+    comienzo.setHours(12);
+    todos.push(periodoDe(comienzo, agrupacion));
+  }
+}
+
 function normalizarAgrupacion(valor) {
   return String(valor || "").toLowerCase() === "semana" ? "semana" : "mes";
 }
 
 /** Fecha corta para mostrar un pedido puntual: "12 jul". */
 function fechaCorta(valorFecha) {
-  const fecha = aFecha(valorFecha);
+  const fecha = diaDe(valorFecha);
   if (!fecha) return "-";
   return `${fecha.getDate()} ${NOMBRE_MESES[fecha.getMonth()]}`;
 }
 
 module.exports = {
-  aFecha,
+  finDelDia,
+  instante,
   periodoDe,
+  completar,
   normalizarAgrupacion,
   etiquetaMes,
   etiquetaSemana,
