@@ -11,6 +11,20 @@ import { intentar, intentarCon, mostrarMensaje } from "../nucleo/mensajes.js";
 
 const TIPOS = { feature: "Función nueva", mejora: "Mejora", fix: "Corrección" };
 
+/** Las lineas que parten con guion se muestran como lista. */
+function textoHtml(texto) {
+  const lineas = String(texto ?? "").split("\n").filter((linea) => linea.trim());
+  const esPunto = (linea) => /^\s*[-•]\s+/.test(linea);
+  if (!lineas.some(esPunto)) {
+    return `<p>${escapar(texto)}</p>`;
+  }
+  const parrafos = lineas.filter((linea) => !esPunto(linea));
+  const puntos = lineas.filter(esPunto).map((linea) => linea.replace(/^\s*[-•]\s+/, ""));
+  return `
+    ${parrafos.map((linea) => `<p>${escapar(linea)}</p>`).join("")}
+    <ul>${puntos.map((punto) => `<li>${icono("visto", 18)}<span>${escapar(punto)}</span></li>`).join("")}</ul>`;
+}
+
 function novedadHtml(novedad) {
   // Las que vienen con el portal tienen un nombre como identificador: solo se
   // pueden borrar las publicadas a mano.
@@ -18,7 +32,7 @@ function novedadHtml(novedad) {
   return `
     <article>
       <h3>${escapar(novedad.titulo)}</h3>
-      <p>${escapar(novedad.descripcion)}</p>
+      ${textoHtml(novedad.descripcion)}
       <footer>
         <span>${TIPOS[novedad.tipo] || TIPOS.mejora} · ${etiquetaTiempo(novedad.created_at)}</span>
         ${seBorra ? `<button type="button" class="boton suave peligro chico" data-borrar="${novedad.id}">Eliminar</button>` : ""}
@@ -77,7 +91,7 @@ function publicar(alPublicar) {
           <select name="tipo">${Object.entries(TIPOS).map(([valor, texto]) => `<option value="${valor}">${texto}</option>`).join("")}</select>
         </label>
         <label class="campo"><span>Título</span><input name="titulo" maxlength="120" required /></label>
-        <label class="campo"><span>Qué cambió</span><textarea name="descripcion" maxlength="1000" rows="4" required></textarea></label>
+        <label class="campo"><span>Qué cambió</span><textarea name="descripcion" maxlength="1000" rows="4" required></textarea><small>Para una lista, empieza cada línea con un guion.</small></label>
       </form>`,
     pie: `<button type="button" class="boton suave" data-cerrar>Cancelar</button>
           <button type="submit" class="boton" form="form-novedad">Publicar</button>`,

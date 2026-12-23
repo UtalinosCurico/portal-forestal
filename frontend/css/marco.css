@@ -1014,6 +1014,26 @@
   white-space: pre-line;
 }
 
+.publicaciones ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.publicaciones li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+  color: var(--texto-2);
+}
+
+.publicaciones li svg {
+  margin-top: 2px;
+  color: var(--acento-texto);
+}
+
 .publicaciones footer {
   display: flex;
   align-items: center;

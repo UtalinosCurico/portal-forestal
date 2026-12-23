@@ -81,6 +81,9 @@ export function montar({ raiz, ruta, senal }) {
   let bandejaALaVista = null;
 
   function pintarBarra() {
+    if (senal.aborted) {
+      return; // salio de esta pantalla mientras llegaba la respuesta
+    }
     pintar(
       buscar("sol-bandejas"),
       BANDEJAS.map(([id, nombre, tono]) => {

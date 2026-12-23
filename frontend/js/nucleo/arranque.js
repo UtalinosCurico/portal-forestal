@@ -25,6 +25,7 @@ import { mantenerPush } from "./push.js";
 import { alVolverALaSesion, borrarSesion, cuidarSesion, recuperarSesion } from "./sesion.js";
 
 async function entrar() {
+  const { epoca } = estado;
   // Primero la empresa: sin ella la primera consulta traeria las dos juntas.
   await cargarEmpresas();
   pintarMarco();
@@ -39,6 +40,9 @@ async function entrar() {
 
   // Lo que no hace falta para empezar a trabajar.
   cuandoEsteLibre(async () => {
+    if (epoca !== estado.epoca) {
+      return; // cerro la sesion antes de llegar aca
+    }
     revisarCola().then(vaciarCola);
     revisarApoyo();
     mantenerPush().catch(() => {});

@@ -303,8 +303,8 @@ self.addEventListener("push", (evento) => {
   evento.waitUntil(
     self.registration.showNotification(datos.title || "Portal de Solicitudes", {
       body: datos.body || "Hay un cambio en tus solicitudes",
-      icon: "/assets/portal-icon-192.png",
-      badge: "/assets/portal-icon-192.png",
+      icon: "/assets/portal-icon-192.png?v=2",
+      badge: "/assets/portal-aviso-96.png?v=2",
       data: { url: datos.url || "/web" },
       vibrate: [200, 100, 200],
       // Los de una misma solicitud se reemplazan: queda el ultimo.
