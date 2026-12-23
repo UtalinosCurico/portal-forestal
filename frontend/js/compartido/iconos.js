@@ -18,6 +18,7 @@ const TRAZOS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   atras: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   abajo: '<path d="m6 9 6 6 6-6"/>',
+  arriba: '<path d="m6 15 6-6 6 6"/>',
   derecha: '<path d="m9 6 6 6-6 6"/>',
   afuera: '<path d="M14 5h5v5M19 5l-8 8"/><path d="M18 14v5H5V6h5"/>',
   mensaje: '<path d="M4 5h16v11H9l-5 4z"/>',

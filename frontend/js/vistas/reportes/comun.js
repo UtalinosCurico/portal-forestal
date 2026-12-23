@@ -3,7 +3,7 @@
 import { columnasHtml } from "../../compartido/graficos.js";
 import { icono } from "../../compartido/iconos.js";
 import { escapar } from "../../compartido/texto.js";
-import { claveDeDia } from "../../compartido/fechas.js";
+import { claveDeDia, dias } from "../../compartido/fechas.js";
 
 const DIA = 86_400_000;
 
@@ -52,29 +52,36 @@ export function evolucionHtml(serie, periodo, opciones) {
   );
 }
 
-const FLECHA = { sube: "▲", baja: "▼", estable: "=" };
+/** Semana o mes. Va junto a lo que cambia, no arriba de todo. */
+export const agrupacionHtml = (porSemana, nombres) => `
+  <div class="segmentado" role="group" aria-label="Agrupar">${["semana", "mes"]
+    .map(
+      (id) =>
+        `<button type="button" data-agrupacion="${id}" aria-pressed="${(id === "semana") === porSemana}">${nombres[id]}</button>`
+    )
+    .join("")}</div>`;
 
-export const tendenciaHtml = ({ direccion, etiqueta } = {}) =>
-  etiqueta ? `${FLECHA[direccion] || ""} ${escapar(etiqueta)}`.trim() : "";
+/** Cuanto demora algo, en dias: con cero se pide y llega el mismo dia. */
+export const demora = (cantidad) => (cantidad < 1 ? "1 día o menos" : dias(cantidad));
 
 /** Que tan seguro es lo estimado, dicho como lo que hay que hacer con la cifra. */
 export const CONFIANZA = {
   alta: {
-    nombre: "Estimación confiable",
-    corto: "Confiable",
-    texto: "El consumo es parejo: se puede pedir sobre esta cifra.",
+    nombre: "Seguro",
+    corto: "Seguro",
+    texto: "Se pide siempre parecido: puedes comprar esta cantidad.",
     tono: "listo",
   },
   media: {
-    nombre: "Estimación referencial",
-    corto: "Referencial",
-    texto: "El consumo varía: conviene usarla como referencia.",
+    nombre: "Aproximado",
+    corto: "Aproximado",
+    texto: "Cambia de una vez a otra: úsalo como referencia.",
     tono: "gestion",
   },
   baja: {
-    nombre: "Requiere confirmación",
-    corto: "Por confirmar",
-    texto: "Hay poco historial: confirmar la cantidad con la faena.",
+    nombre: "Pregunta antes",
+    corto: "Pregunta antes",
+    texto: "Se pide a saltos o hay poco historial: confirma la cantidad con la faena.",
     tono: "pendiente",
   },
 };
