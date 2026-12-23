@@ -21,6 +21,7 @@ const estadistica = require("../utils/estadistica");
 const periodos = require("../utils/periodos");
 const analisis = require("../utils/analisis");
 const simulacion = require("../utils/simulacion");
+const panorama = require("../utils/panorama");
 
 // Una solicitud rechazada no representa consumo real, no debe inflar el stock.
 const ESTADOS_EXCLUIDOS = new Set(["RECHAZADO"]);
@@ -167,12 +168,94 @@ function sumarPorEquipo(pedidos) {
 }
 
 async function getConsumo(actor, filters = {}) {
-  const agrupacion = periodos.normalizarAgrupacion(filters.agrupacion);
-
   const [solicitudes, alias] = await Promise.all([
     solicitudesService.listSolicitudesForExport(actor, filters),
     productoAliasService.buildResolver(),
   ]);
+  return calcularConsumo(solicitudes, alias, filters);
+}
+
+/** Cuantas solicitudes y cuanto de cada producto hubo en un conjunto. */
+function contarPedidos({ productos, solicitudesConsideradas, solicitudesPorEquipo }) {
+  return {
+    solicitudes: solicitudesConsideradas,
+    por_equipo: solicitudesPorEquipo,
+    productos: Object.fromEntries(
+      [...productos].map(([clave, { pedidos, solicitudes }]) => [
+        clave,
+        {
+          unidades: pedidos.reduce((suma, { cantidad }) => suma + cantidad, 0),
+          veces: solicitudes.size,
+        },
+      ])
+    ),
+  };
+}
+
+/**
+ * Los mismos dias, justo antes. Si el portal recien empezaba a usarse no se
+ * compara: todo pareceria haber subido.
+ */
+async function traerAnterior(actor, filters, alias) {
+  const antes = panorama.periodoAnterior(filters);
+  if (!antes) {
+    return { disponible: false };
+  }
+  const { dias, ...rango } = antes;
+  const [solicitudes, previas] = await Promise.all([
+    solicitudesService.listSolicitudesForExport(actor, { ...filters, ...rango }),
+    solicitudesService.listSolicitudes(actor, {
+      ...filters,
+      fechaDesde: "",
+      fechaHasta: rango.fechaDesde,
+      limit: 1,
+    }),
+  ]);
+  return {
+    disponible: previas.total > 0,
+    dias,
+    ...contarPedidos(recolectarPedidos(solicitudes, alias, "mes")),
+  };
+}
+
+/** Lo que ve la pantalla de Reportes: el consumo y ademas su lectura simple. */
+async function getReporte(actor, filters = {}) {
+  const [solicitudes, alias] = await Promise.all([
+    solicitudesService.listSolicitudesForExport(actor, filters),
+    productoAliasService.buildResolver(),
+  ]);
+  const anterior = await traerAnterior(actor, filters, alias);
+  const consumo = calcularConsumo(solicitudes, alias, filters);
+  const { agrupacion, claves } = consumo.periodo;
+  const { productos, solicitudesConsideradasCrudas: consideradas } = recolectarPedidos(
+    solicitudes,
+    alias,
+    agrupacion
+  );
+  const filas = new Map(consumo.productos.map((fila) => [fila.clave, fila]));
+
+  const porPeriodo = Object.fromEntries(claves.map((clave) => [clave, 0]));
+  for (const { created_at: fecha } of consideradas) {
+    const clave = periodos.periodoDe(fecha, agrupacion)?.clave;
+    if (clave in porPeriodo) {
+      porPeriodo[clave] += 1;
+    }
+  }
+
+  return {
+    ...consumo,
+    panorama: {
+      anterior,
+      // Se cuentan solicitudes y no unidades: pares, rollos y litros no se suman.
+      serie_solicitudes: claves.map((clave) => porPeriodo[clave]),
+      entregas: panorama.medirEntregas(consideradas),
+      equipos: panorama.resumirEquipos(consideradas, productos, filas, anterior.por_equipo),
+    },
+  };
+}
+
+function calcularConsumo(solicitudes, alias, filters) {
+  const agrupacion = periodos.normalizarAgrupacion(filters.agrupacion);
 
   const {
     productos,
@@ -564,6 +647,7 @@ async function getPedidosDetalle(actor, filters = {}) {
 
 module.exports = {
   getConsumo,
+  getReporte,
   getPedidosDeProducto,
   getPedidosDetalle,
 };

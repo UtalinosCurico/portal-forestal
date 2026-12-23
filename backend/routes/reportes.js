@@ -56,7 +56,7 @@ router.get(
   "/consumo",
   authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.SECRETARIA),
   asyncHandler(async (req, res) => {
-    const data = await consumoService.getConsumo(req.user, req.query || {});
+    const data = await consumoService.getReporte(req.user, req.query || {});
     res.json({
       status: "ok",
       data,

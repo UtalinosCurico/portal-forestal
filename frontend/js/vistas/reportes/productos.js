@@ -1,21 +1,22 @@
-// Productos: uno por uno, cuanto se pide y cuanto conviene tener. Al abrir uno
-// se ve su evolucion, que equipo lo pide y cada pedido.
+// Productos: uno por uno, cuanto se pide y si va subiendo o bajando. Al abrir
+// uno se ve su evolucion, que equipo lo pide, cuanto tener y cada pedido.
 
 import { esperarPausa, pintar } from "../../compartido/dom.js";
-import { barrasHtml, columnasHtml } from "../../compartido/graficos.js";
+import { barrasHtml } from "../../compartido/graficos.js";
 import { icono } from "../../compartido/iconos.js";
 import { consulta, contar, escapar, normalizar, numero } from "../../compartido/texto.js";
-import { unidadPara } from "../../compartido/unidades.js";
+import { cantidadConUnidad, unidadPara } from "../../compartido/unidades.js";
 import { apiRequest } from "../../nucleo/api.js";
 import { mostrarError } from "../../nucleo/mensajes.js";
-import { CONFIANZA, evolucionHtml, nivelDe, tendenciaHtml, vacioHtml } from "./comun.js";
+import { CONFIANZA, evolucionHtml, nivelDe, vacioHtml } from "./comun.js";
+import { cambioDeProducto } from "./hallazgos.js";
 import { abrirRenombrar, abrirUnificar } from "./nombrar.js";
 
 const ORDEN = {
-  total: { nombre: "Más pedidos", valor: (p) => p.total_unidades },
-  veces: { nombre: "Pedidos más seguido", valor: (p) => p.total_solicitudes },
-  proximo: { nombre: "Más se estima", valor: (p) => Number(p.proyeccion?.valor || 0) },
-  revisar: { nombre: "Con pedidos a revisar", valor: (p) => p.atipicos },
+  veces: { nombre: "Más pedidos", valor: (p) => p.total_solicitudes },
+  total: { nombre: "Mayor cantidad", valor: (p) => p.total_unidades },
+  proximo: { nombre: "Más se va a necesitar", valor: (p) => Number(p.proyeccion?.valor || 0) },
+  revisar: { nombre: "Con cantidades raras", valor: (p) => p.atipicos },
   nombre: { nombre: "Por nombre" },
 };
 
@@ -32,8 +33,6 @@ const calza = ({ nombre, variantes }, buscado) =>
     normalizar(texto).includes(buscado)
   );
 
-const plural = (n, uno, varios) => (n === 1 ? uno : varios);
-
 // ── La fila ──────────────────────────────────────────────────────────────────
 
 /** Litros y unidades no se suman: se muestra cada parte. */
@@ -47,15 +46,33 @@ function totalHtml({ unidad_en_conflicto: mezcla, desglose_unidades: partes, tot
 
 function proximoHtml(producto) {
   if (!producto.proyeccion) {
-    return "<small>Sin historial</small>";
+    return "<small>Falta historial</small>";
+  }
+  if (!(producto.proyeccion.valor > 0)) {
+    return "<small>Nada por ahora</small>";
   }
   const { corto, tono, texto } = CONFIANZA[nivelDe(producto)];
   return `<b>${numero(producto.proyeccion.valor)}</b>
     <small title="${texto}"><i class="punto" data-tono="${tono}"></i>${corto}</small>`;
 }
 
-function filaHtml(producto, titulos) {
-  const { clave, nombre, escrito_de_formas: formas, regularidad, atipicos } = producto;
+/** Frente a los mismos dias de antes. Con muy pocos pedidos no se dice nada. */
+function cambioHtml(cambio) {
+  if (!cambio) {
+    return "<small>–</small>";
+  }
+  if (cambio.nuevo) {
+    return "<small>No se pedía</small>";
+  }
+  const { porcentaje } = cambio;
+  if (Math.abs(porcentaje) < 10) {
+    return "Parecido";
+  }
+  return `${icono(porcentaje > 0 ? "arriba" : "abajo", 14)}${numero(Math.abs(porcentaje))}% ${porcentaje > 0 ? "más" : "menos"}`;
+}
+
+function filaHtml(producto, titulos, anterior) {
+  const { clave, nombre, escrito_de_formas: formas, atipicos } = producto;
   const celda = (titulo, contenido, clase = "") =>
     `<span class="rep-celda ${clase}"><em>${titulo}</em><span>${contenido}</span></span>`;
   return `
@@ -64,14 +81,11 @@ function filaHtml(producto, titulos) {
         <span class="rep-fila">
           <span class="rep-nombre"><strong>${escapar(nombre)}</strong>${
             formas > 1 ? `<small>Agrupa ${formas} formas de escribirlo</small>` : ""
-          }</span>
+          }${atipicos ? '<small class="estado" data-tono="pendiente">Cantidad rara</small>' : ""}</span>
           ${celda(titulos.total, totalHtml(producto), "es-total")}
-          ${celda("Típico", numero(producto.tipico))}
-          ${celda(titulos.stock, `${numero(producto.sugerido_min)} a <b>${numero(producto.sugerido_max)}</b>`)}
+          ${celda(titulos.veces, numero(producto.total_solicitudes))}
+          ${celda(titulos.cambio, cambioHtml(cambioDeProducto(producto, anterior)), "es-cambio")}
           ${celda(titulos.proximo, proximoHtml(producto), "es-proximo")}
-          <span class="rep-celda es-texto"><em>${titulos.comportamiento}</em><span>${escapar(regularidad?.etiqueta || "")}
-            <small>${tendenciaHtml(producto.tendencia)}</small>
-            ${atipicos ? `<small class="estado" data-tono="pendiente">${numero(atipicos)} a revisar</small>` : ""}</span></span>
           ${icono("abajo", 18)}
         </span>
       </summary>
@@ -81,57 +95,58 @@ function filaHtml(producto, titulos) {
 
 // ── La ficha ─────────────────────────────────────────────────────────────────
 
-function mantenerHtml(simulacion) {
-  if (!simulacion) {
-    return "";
+/** Una sola recomendacion: la simulacion si alcanza el historial; si no, el rango. */
+function mantenerHtml({ simulacion, sugerido_min: minimo, sugerido_max: maximo, unidad }, porSemana) {
+  const titulo = "<h3>Cuánto conviene tener en bodega</h3>";
+  if (!simulacion?.disponible) {
+    return maximo > 0
+      ? `<section>${titulo}<p>Entre ${numero(minimo)} y <b>${escapar(cantidadConUnidad(maximo, unidad))}</b> para ${
+          porSemana ? "una semana" : "un mes"
+        }. Hay poco historial: úsalo como referencia.</p></section>`
+      : "";
   }
-  if (!simulacion.disponible) {
-    return `<section><h3>Cuánto conviene mantener</h3><p class="rep-nota">${escapar(simulacion.mensaje || "Faltan datos.")}</p></section>`;
-  }
-  const { detalle, semanas_atipicas: raras = [] } = simulacion;
-  const { minimo, probable, maximo } = detalle.lead_time_dias;
-  const { p50, p90, p99 } = detalle.percentiles;
+  const { detalle, semanas_atipicas: raras = [], nivel_a_mantener: nivel, nivel_servicio: servicio } = simulacion;
+  const { minimo: rapido, probable, maximo: lento } = detalle.lead_time_dias;
   return `
-    <section>
-      <h3>Cuánto conviene mantener</h3>
-      <p>${escapar(simulacion.frase)}.</p>
+    <section>${titulo}
+      <p><b class="rep-grande">${escapar(cantidadConUnidad(nivel, unidad))}</b></p>
+      <p>Con eso alcanza en ${numero(Math.round(servicio * 100))} de cada 100 semanas.</p>
       ${
         raras.length
-          ? `<p class="rep-nota">Sin contar ${contar(raras.length, "semana")} con pedidos fuera de lo normal (${raras
+          ? `<p class="rep-nota">No cuenta ${contar(raras.length, "semana")} con una cantidad rara (${raras
               .map(({ cantidad }) => numero(cantidad))
-              .join("; ")}): ${plural(raras.length, "revísala", "revísalas")} por si fue un error al escribir.</p>`
+              .join("; ")}).</p>`
           : ""
       }
       <details class="rep-metodo"><summary>Cómo se calculó</summary>
-        <dl>
-          <dt>Consumo medio</dt><dd>${numero(detalle.demanda_media_semanal)} por semana</dd>
-          <dt>Semanas usadas</dt><dd>${numero(detalle.semanas_observadas)}</dd>
-          <dt>Demora en llegar</dt><dd>${minimo} a ${maximo} días, normalmente ${probable}</dd>
-          <dt>Variabilidad</dt><dd>${escapar(detalle.sobredispersion?.interpretacion || "-")}</dd>
-          <dt>Método</dt><dd>${escapar(detalle.metodo)}, ${numero(detalle.iteraciones)} iteraciones</dd>
-        </dl>
-        <p>Con ${numero(p50)} alcanza la mitad de las semanas; con ${numero(p90)}, el 90%; con ${numero(p99)}, el 99%.</p>
-        ${columnasHtml(
-          detalle.histograma.map(({ desde, hasta, cuenta }) => ({
-            etiqueta: numero(desde),
-            titulo: `Entre ${numero(desde)} y ${numero(hasta)}`,
-            valor: cuenta,
-          })),
-          { numeros: false }
-        )}
-        <p class="rep-nota">${escapar(simulacion.advertencia_censura)}</p>
+        <p>Se miraron ${numero(detalle.semanas_observadas)} semanas. En promedio se piden ${numero(detalle.demanda_media_semanal)}
+          por semana, y se supuso que una compra demora de ${rapido} a ${lento} días en llegar, casi siempre ${probable}.
+          Con esos datos se probaron ${numero(detalle.iteraciones)} semanas posibles.</p>
       </details>
     </section>`;
 }
 
-function fichaHtml(producto, periodo) {
+/** Lo que casi siempre se pide en la misma solicitud. */
+function juntosHtml({ nombre }, asociados) {
+  const suyos = (asociados?.pares || []).filter(({ producto }) => producto === nombre).slice(0, 3);
+  return suyos.length
+    ? `<section><h3>Se suele pedir junto con</h3><ul class="rep-juntos">${suyos
+        .map(
+          ({ se_pide_con: otro, confianza }) =>
+            `<li><strong>${escapar(otro)}</strong><span>${numero(confianza)} de cada 100 veces</span></li>`
+        )
+        .join("")}</ul></section>`
+    : "";
+}
+
+function fichaHtml(producto, { periodo, analisis }, porSemana) {
   const { por_equipo: porEquipo, variantes, periodos_con_consumo: conConsumo } = producto;
   const equipos = Object.entries(porEquipo || {})
     .map(([nombre, valor]) => ({ nombre, valor }))
     .sort((a, b) => b.valor - a.valor);
   return `
     <div>
-      <section><h3>Evolución</h3>${evolucionHtml(producto.serie, periodo)}
+      <section><h3>Cuánto se ha pedido</h3>${evolucionHtml(producto.serie, periodo)}
         ${conConsumo <= 1 ? '<p class="rep-nota">Casi no hay historial: toma estas cifras solo como referencia.</p>' : ""}</section>
       ${
         variantes.length > 1
@@ -143,7 +158,8 @@ function fichaHtml(producto, periodo) {
     </div>
     <div>
       <section><h3>Por equipo</h3>${barrasHtml(equipos)}</section>
-      ${mantenerHtml(producto.simulacion)}
+      ${mantenerHtml(producto, porSemana)}
+      ${juntosHtml(producto, analisis?.asociados)}
     </div>
     <div class="rep-pedidos"></div>
     <div class="fila-botones">
@@ -162,7 +178,7 @@ const pedidosHtml = ({ pedidos }) => `
         (pedido) => `
           <tr><td>${escapar(pedido.fecha_corta)}</td>
             <td class="num"><b>${numero(pedido.cantidad)}</b>${
-              pedido.atipico ? ' <span class="estado" data-tono="pendiente">fuera de lo normal</span>' : ""
+              pedido.atipico ? ' <span class="estado" data-tono="pendiente">cantidad rara</span>' : ""
             }</td>
             <td>${escapar(pedido.equipo)}</td><td>${escapar(pedido.solicitante)}</td>
             <td><a href="#/solicitudes/${pedido.solicitud_id}">#${pedido.solicitud_id}</a></td></tr>`
@@ -174,7 +190,7 @@ const pedidosHtml = ({ pedidos }) => `
 export function crearProductos({ caja, senal, porSemana, filtros, recargar }) {
   let datos = null;
   let buscado = "";
-  let orden = "total";
+  let orden = "veces";
   let abrirUnico = false;
 
   caja.innerHTML = `
@@ -188,30 +204,18 @@ export function crearProductos({ caja, senal, porSemana, filtros, recargar }) {
           .join("")}</select>
       </header>
       <div class="rep-lista"></div>
-    </section>
-    <details class="rep-glosario"><summary>Qué significa cada número</summary>
-      <dl>
-        <dt>Típico</dt><dd>Lo que se pide en un período normal. Es la mediana, no el promedio: un pedido raro no la mueve.</dd>
-        <dt>Stock sugerido</dt><dd>El mínimo cubre un período normal; el máximo, 9 de cada 10. No cuenta los pedidos fuera de lo normal.</dd>
-        <dt>Lo que viene</dt><dd>El promedio de los últimos períodos, corregido si hay una tendencia clara.</dd>
-        <dt>Comportamiento</dt><dd>Si se pide parejo o a saltos, y si viene subiendo o bajando.</dd>
-      </dl>
-    </details>`;
+    </section>`;
   const lista = caja.querySelector(".rep-lista");
   const buscador = caja.querySelector("input");
   const productoDe = (elemento) =>
     datos.productos.find(({ clave }) => clave === elemento.closest("[data-clave]").dataset.clave);
 
-  function titulos() {
-    const semana = porSemana();
-    return {
-      total: "Total",
-      tipico: `Típico por ${semana ? "semana" : "mes"}`,
-      stock: "Stock sugerido",
-      proximo: semana ? "Próxima semana" : "Próximo mes",
-      comportamiento: "Comportamiento",
-    };
-  }
+  const titulos = () => ({
+    total: "Cuánto se pidió",
+    veces: "Veces",
+    cambio: "Frente a antes",
+    proximo: porSemana() ? "Próxima semana" : "Próximo mes",
+  });
 
   function pintarLista() {
     const texto = normalizar(buscado);
@@ -233,7 +237,7 @@ export function crearProductos({ caja, senal, porSemana, filtros, recargar }) {
       lista,
       `<div class="rep-fila es-cabeza" aria-hidden="true"><span>Producto</span>${Object.values(nombres)
         .map((nombre) => `<span>${nombre}</span>`)
-        .join("")}<i></i></div>${visibles.map((producto) => filaHtml(producto, nombres)).join("")}`
+        .join("")}<i></i></div>${visibles.map((producto) => filaHtml(producto, nombres, datos.panorama.anterior)).join("")}`
     );
     if (abrirUnico) {
       abrirUnico = false;
@@ -264,7 +268,7 @@ export function crearProductos({ caja, senal, porSemana, filtros, recargar }) {
     (evento) => {
       const ficha = evento.target.querySelector(":scope > .rep-ficha");
       if (evento.target.open && ficha && !ficha.childElementCount) {
-        ficha.innerHTML = fichaHtml(productoDe(ficha), datos.periodo);
+        ficha.innerHTML = fichaHtml(productoDe(ficha), datos, porSemana());
       }
     },
     true

@@ -135,8 +135,16 @@ decide cuándo actualizar: **la página nunca se recarga sola**.
 
 ## Reportes
 
-Responden cuánto se pidió de cada producto, para decidir cuánto mantener.
+Cada pestaña responde una pregunta: qué es lo importante (Resumen), qué comprar,
+qué se pide (Productos) y cómo va cada equipo (Equipos).
 
+- **Frente a antes.** Se compara con los mismos días justo anteriores. Si el
+  portal recién empezaba a usarse, no se compara. `utils/panorama.js`.
+- **Demora.** Días desde que se pide hasta que se confirma la recepción, con al
+  menos 3 entregas. No separa el despacho: hasta diciembre de 2026 confirmar la
+  recepción pisaba esa fecha.
+- **Se cuentan solicitudes, no unidades,** en lo general: pares, rollos y litros
+  no se suman.
 - **Nombres.** Cada persona escribe el producto a mano. `utils/productoKey.js`
   junta lo que es lo mismo con certeza (mayúsculas, tildes, espacios). Lo parecido
   solo se sugiere, y decide una persona: `cadena 18` y `cadena 20` son productos

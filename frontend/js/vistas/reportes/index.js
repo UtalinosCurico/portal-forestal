@@ -1,24 +1,26 @@
-// Reportes: cuanto se consume de cada producto y cuanto conviene pedir. Un solo
+// Reportes: que esta pasando con los pedidos y que conviene hacer. Un solo
 // pedido al servidor trae todo; cada pestaña lo muestra a su manera.
 
 import { mostrar, pintar } from "../../compartido/dom.js";
 import { claveDeDia, fechaCorta } from "../../compartido/fechas.js";
 import { icono } from "../../compartido/iconos.js";
-import { consulta, contar, escapar } from "../../compartido/texto.js";
+import { consulta, escapar } from "../../compartido/texto.js";
 import { apiRequest, descargar } from "../../nucleo/api.js";
 import { empresaActual } from "../../nucleo/empresa.js";
 import { escuchar } from "../../nucleo/eventos.js";
 import { intentarCon, mostrarMensaje } from "../../nucleo/mensajes.js";
-import { crearAnalisis } from "./analisis.js";
+import { crearComprar } from "./comprar.js";
 import { PERIODOS } from "./comun.js";
+import { crearEquipos } from "./equipos.js";
 import { crearNombres } from "./nombres.js";
 import { crearProductos } from "./productos.js";
 import { crearResumen } from "./resumen.js";
 
 const PESTANAS = {
   resumen: { nombre: "Resumen", crear: crearResumen },
+  comprar: { nombre: "Qué comprar", crear: crearComprar },
   productos: { nombre: "Productos", crear: crearProductos },
-  analisis: { nombre: "Análisis", crear: crearAnalisis },
+  equipos: { nombre: "Equipos", crear: crearEquipos },
   nombres: { nombre: "Nombres", crear: crearNombres },
 };
 
@@ -83,18 +85,6 @@ export function montar({ raiz, ruta, senal }) {
         )
         .join("")
     );
-    pintar(
-      buscar("rep-agrupacion"),
-      [
-        ["semana", "Por semana"],
-        ["mes", "Por mes"],
-      ]
-        .map(
-          ([id, nombre]) =>
-            `<button type="button" data-agrupacion="${id}" aria-pressed="${id === elegido.agrupacion}">${nombre}</button>`
-        )
-        .join("")
-    );
     mostrar(buscar("rep-fechas"), elegido.periodo === "fechas");
   }
 
@@ -103,10 +93,7 @@ export function montar({ raiz, ruta, senal }) {
     const dias = fechaDesde
       ? `Del ${fechaCorta(fechaDesde)} al ${fechaCorta(fechaHasta || claveDeDia())}`
       : "Desde el primer pedido";
-    const cuantos = datos?.periodo.claves.length;
-    buscar("rep-rango").textContent = cuantos
-      ? `${dias} · ${porSemana() ? contar(cuantos, "semana") : contar(cuantos, "mes", "meses")}`
-      : dias;
+    buscar("rep-rango").textContent = dias;
   }
 
   function pintarPanel() {
@@ -116,7 +103,9 @@ export function montar({ raiz, ruta, senal }) {
   }
 
   function elegirPestana({ partes, filtros: extra }) {
-    actual = partes[0] in PESTANAS ? partes[0] : "resumen";
+    // "Análisis" era una pestaña hasta diciembre de 2026: puede quedar algun enlace.
+    const pedida = partes[0] === "analisis" ? "equipos" : partes[0];
+    actual = pedida in PESTANAS ? pedida : "resumen";
     Object.keys(PESTANAS).forEach((id) => mostrar(panelDe(id), id === actual));
     if (extra.get("buscar")) {
       paneles.productos.buscar(extra.get("buscar"));
