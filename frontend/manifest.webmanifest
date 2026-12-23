@@ -1,14 +1,14 @@
 {
   "name": "Portal de Solicitudes",
   "short_name": "Solicitudes",
-  "description": "Solicitudes operativas, seguimiento y trazabilidad para equipos forestales.",
+  "description": "Pide productos para tu equipo y mira en qué van.",
   "id": "/web",
   "start_url": "/web",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#f0f2f5",
-  "theme_color": "#123126",
+  "background_color": "#26353f",
+  "theme_color": "#26353f",
   "icons": [
     {
       "src": "/assets/portal-icon-192.png",

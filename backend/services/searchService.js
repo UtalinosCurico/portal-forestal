@@ -1,297 +1,82 @@
-const { all } = require("../db/database");
-const { isGlobalRole, requireTeamAssigned } = require("../middleware/roles");
+// El buscador general: solicitudes y, para la oficina, personas.
+//
+// Las solicitudes se buscan con el mismo filtro que la lista, asi que lo que
+// aparece aca aparece alla: no importan tildes ni mayusculas, cada quien ve lo
+// suyo y no se cruzan las empresas.
+
+const { isGlobalRole } = require("../middleware/roles");
+const { textoBuscable } = require("../db/consulta");
 const { HttpError } = require("../utils/httpError");
-const { isOperationalPgEnabled, getOperationalPool, loadEquiposMap } = require("./operationalPgStore");
 const empresasService = require("./empresasService");
+const { buscarSolicitudes } = require("./solicitudes/lectura");
+const { getRoleLabel } = require("./solicitudes/reglas");
+const { listUsers } = require("./userStore");
 
-function getActorRole(actor) {
-  return actor.rol || actor.role;
+const LARGO_MAXIMO = 80;
+const RESULTADOS = 6;
+const RESULTADOS_MAXIMO = 12;
+
+function leerTexto(filters) {
+  const texto = String(filters.q || filters.texto || filters.search || "").trim();
+  if (texto.length < 2 && !/^\d+$/.test(texto)) {
+    throw new HttpError(400, "Escribe al menos 2 letras para buscar.");
+  }
+  return texto.slice(0, LARGO_MAXIMO);
 }
 
-function normalizeQuery(value) {
-  const query = String(value || "").trim();
-  if (query.length < 2) {
-    throw new HttpError(400, "La busqueda debe tener al menos 2 caracteres");
-  }
-  return query.slice(0, 80);
+function leerLimite(valor) {
+  const limite = Number(valor);
+  return Number.isInteger(limite) && limite > 0
+    ? Math.min(limite, RESULTADOS_MAXIMO)
+    : RESULTADOS;
 }
 
-function normalizeLimit(value) {
-  const limit = Number(value || 6);
-  if (!Number.isInteger(limit) || limit <= 0) {
-    return 6;
+/** Las de la empresa elegida y las de oficina, que trabajan con las dos. */
+async function buscarPersonas(actor, filters, texto, limite) {
+  if (!isGlobalRole(actor.rol || actor.role)) {
+    return [];
   }
-  return Math.min(limit, 12);
-}
-
-async function pgTableExists(pg, tableName) {
-  const { rows } = await pg.query("SELECT to_regclass($1) AS table_name", [tableName]);
-  return Boolean(rows[0]?.table_name);
-}
-
-async function searchSqlite(actor, filters = {}) {
-  const q = normalizeQuery(filters.q || filters.texto || filters.search);
-  const limit = normalizeLimit(filters.limit);
-  const role = getActorRole(actor);
-  const like = `%${q.toLowerCase()}%`;
-  const idLike = `%${q.replaceAll("%", "")}%`;
-  const solicitudParams = [like, like, like, idLike, like, like, like, like];
-  let solicitudScope = "";
-
-  const solicitudConditions = [];
-
-  if (!isGlobalRole(role)) {
-    requireTeamAssigned(actor);
-    solicitudConditions.push("s.equipo_id = ?");
-    solicitudParams.push(actor.equipo_id);
-  }
-
-  // La busqueda global tampoco cruza empresas.
-  empresasService.pushEmpresaCondition(solicitudConditions, {
-    actor,
-    filters,
-    alias: "s",
-    push: (value) => {
-      solicitudParams.push(value);
-      return "?";
-    },
-  });
-
-  solicitudScope = solicitudConditions.length ? `AND ${solicitudConditions.join(" AND ")}` : "";
-  solicitudParams.push(limit);
-
-  const solicitudes = await all(
-    `
-      SELECT
-        s.id,
-        s.estado,
-        COALESCE(e.nombre_equipo, s.equipo, 'Sin equipo') AS equipo,
-        COALESCE(s.repuesto, 'Solicitud') AS titulo,
-        su.nombre AS solicitante,
-        s.created_at
-      FROM solicitudes s
-      INNER JOIN usuarios su ON su.id = s.solicitante_id
-      LEFT JOIN equipos e ON e.id = s.equipo_id
-      WHERE (
-        LOWER(COALESCE(s.repuesto, '')) LIKE ?
-        OR LOWER(COALESCE(s.comentario, '')) LIKE ?
-        OR LOWER(COALESCE(e.nombre_equipo, s.equipo, '')) LIKE ?
-        OR CAST(s.id AS TEXT) LIKE ?
-        OR LOWER(COALESCE(su.nombre, '')) LIKE ?
-        OR EXISTS (
-          SELECT 1
-          FROM solicitud_items si
-          WHERE si.solicitud_id = s.id
-            AND (
-              LOWER(COALESCE(si.nombre_item, '')) LIKE ?
-              OR LOWER(COALESCE(si.codigo_referencia, '')) LIKE ?
-              OR LOWER(COALESCE(si.comentario, '')) LIKE ?
-            )
-        )
-      )
-      ${solicitudScope}
-      ORDER BY s.id DESC
-      LIMIT ?
-    `,
-    solicitudParams
-  );
-
-  const inventario = await all(
-    `
-      SELECT id, codigo, nombre, stock_central, stock_faena, unidad_medida
-      FROM inventario
-      WHERE LOWER(COALESCE(codigo, '')) LIKE ?
-         OR LOWER(COALESCE(nombre, '')) LIKE ?
-      ORDER BY nombre ASC
-      LIMIT ?
-    `,
-    [like, like, limit]
-  );
-
-  const usuarios = isGlobalRole(role)
-    ? await all(
-        `
-          SELECT u.id, u.nombre, u.email, u.rol, e.nombre_equipo
-          FROM usuarios u
-          LEFT JOIN equipos e ON e.id = u.equipo_id
-          WHERE COALESCE(u.archivado, 0) = 0
-            AND (
-              LOWER(COALESCE(u.nombre, '')) LIKE ?
-              OR LOWER(COALESCE(u.email, '')) LIKE ?
-              OR LOWER(COALESCE(u.rol, '')) LIKE ?
-              OR LOWER(COALESCE(e.nombre_equipo, '')) LIKE ?
-            )
-          ORDER BY u.nombre ASC
-          LIMIT ?
-        `,
-        [like, like, like, like, limit]
-      )
-    : [];
-
-  return {
-    query: q,
-    solicitudes: solicitudes.map((row) => ({
-      tipo: "solicitud",
-      id: Number(row.id),
-      titulo: `Solicitud #${row.id}`,
-      descripcion: `${row.titulo || "Solicitud"} | ${row.equipo || "Sin equipo"} | ${row.estado}`,
-      meta: row.solicitante || null,
-    })),
-    inventario: inventario.map((row) => ({
-      tipo: "inventario",
-      id: Number(row.id),
-      titulo: row.nombre || row.codigo || "Repuesto",
-      descripcion: `${row.codigo || "Sin codigo"} | Central: ${row.stock_central ?? 0} | Faena: ${row.stock_faena ?? 0}`,
-      meta: row.unidad_medida || null,
-    })),
-    usuarios: usuarios.map((row) => ({
-      tipo: "usuario",
-      id: Number(row.id),
-      titulo: row.nombre || row.email || "Usuario",
-      descripcion: `${row.rol || "-"} | ${row.nombre_equipo || "Global"}`,
-      meta: row.email || null,
-    })),
-  };
-}
-
-async function searchPg(actor, filters = {}) {
-  const q = normalizeQuery(filters.q || filters.texto || filters.search);
-  const limit = normalizeLimit(filters.limit);
-  const role = getActorRole(actor);
-  const like = `%${q.toLowerCase()}%`;
-  const idLike = `%${q.replaceAll("%", "")}%`;
-  const pg = getOperationalPool();
-  const equiposMap = await loadEquiposMap();
-  const solicitudParams = [like, like, like, idLike, like, like, like, like];
-  let solicitudScope = "";
-
-  const solicitudConditions = [];
-
-  if (!isGlobalRole(role)) {
-    requireTeamAssigned(actor);
-    solicitudParams.push(Number(actor.equipo_id));
-    solicitudConditions.push(`s.equipo_id = $${solicitudParams.length}`);
-  }
-
-  // La busqueda global tampoco cruza empresas.
-  empresasService.pushEmpresaCondition(solicitudConditions, {
-    actor,
-    filters,
-    alias: "s",
-    push: (value) => {
-      solicitudParams.push(value);
-      return `$${solicitudParams.length}`;
-    },
-  });
-
-  solicitudScope = solicitudConditions.length ? `AND ${solicitudConditions.join(" AND ")}` : "";
-  solicitudParams.push(limit);
-
-  const { rows: solicitudesRows } = await pg.query(
-    `
-      SELECT
-        s.id,
-        s.estado,
-        s.equipo,
-        s.equipo_id,
-        COALESCE(s.repuesto, 'Solicitud') AS titulo,
-        su.nombre AS solicitante,
-        s.created_at
-      FROM solicitudes s
-      INNER JOIN usuarios_auth su ON su.id = s.solicitante_id
-      WHERE (
-        LOWER(COALESCE(s.repuesto, '')) LIKE $1
-        OR LOWER(COALESCE(s.comentario, '')) LIKE $2
-        OR LOWER(COALESCE(s.equipo, '')) LIKE $3
-        OR s.id::text LIKE $4
-        OR LOWER(COALESCE(su.nombre, '')) LIKE $5
-        OR EXISTS (
-          SELECT 1
-          FROM solicitud_items si
-          WHERE si.solicitud_id = s.id
-            AND (
-              LOWER(COALESCE(si.nombre_item, '')) LIKE $6
-              OR LOWER(COALESCE(si.codigo_referencia, '')) LIKE $7
-              OR LOWER(COALESCE(si.comentario, '')) LIKE $8
-            )
-        )
-      )
-      ${solicitudScope}
-      ORDER BY s.id DESC
-      LIMIT $${solicitudParams.length}
-    `,
-    solicitudParams
-  );
-
-  let inventarioRows = [];
-  if (await pgTableExists(pg, "inventario")) {
-    const result = await pg.query(
-      `
-        SELECT id, codigo, nombre, stock_central, stock_faena, unidad_medida
-        FROM inventario
-        WHERE LOWER(COALESCE(codigo, '')) LIKE $1
-           OR LOWER(COALESCE(nombre, '')) LIKE $2
-        ORDER BY nombre ASC
-        LIMIT $3
-      `,
-      [like, like, limit]
-    );
-    inventarioRows = result.rows;
-  }
-
-  let usuariosRows = [];
-  if (isGlobalRole(role)) {
-    const result = await pg.query(
-      `
-        SELECT u.id, u.nombre, u.email, u.rol, u.equipo_id
-        FROM usuarios_auth u
-        WHERE COALESCE(u.archivado, FALSE) = FALSE
-          AND (
-            LOWER(COALESCE(u.nombre, '')) LIKE $1
-            OR LOWER(COALESCE(u.email, '')) LIKE $2
-            OR LOWER(COALESCE(u.rol, '')) LIKE $3
-          )
-        ORDER BY u.nombre ASC
-        LIMIT $4
-      `,
-      [like, like, like, limit]
-    );
-    usuariosRows = result.rows;
-  }
-
-  return {
-    query: q,
-    solicitudes: solicitudesRows.map((row) => {
-      const equipo = row.equipo_id ? equiposMap.get(Number(row.equipo_id)) || row.equipo || "Sin equipo" : "Sin equipo";
-      return {
-        tipo: "solicitud",
-        id: Number(row.id),
-        titulo: `Solicitud #${row.id}`,
-        descripcion: `${row.titulo || "Solicitud"} | ${equipo} | ${row.estado}`,
-        meta: row.solicitante || null,
-      };
-    }),
-    inventario: inventarioRows.map((row) => ({
-      tipo: "inventario",
-      id: Number(row.id),
-      titulo: row.nombre || row.codigo || "Repuesto",
-      descripcion: `${row.codigo || "Sin codigo"} | Central: ${row.stock_central ?? 0} | Faena: ${row.stock_faena ?? 0}`,
-      meta: row.unidad_medida || null,
-    })),
-    usuarios: usuariosRows.map((row) => ({
-      tipo: "usuario",
-      id: Number(row.id),
-      titulo: row.nombre || row.email || "Usuario",
-      descripcion: `${row.rol || "-"} | ${
-        row.equipo_id ? equiposMap.get(Number(row.equipo_id)) || "Sin equipo" : "Global"
-      }`,
-      meta: row.email || null,
-    })),
-  };
+  const palabras = textoBuscable(texto).split(/\s+/).filter(Boolean);
+  const equipos = empresasService.resolveEmpresaEquipoIds(actor, filters);
+  const personas = await listUsers({ estado: "todos" });
+  return personas
+    .filter((persona) => !persona.archivado)
+    .filter((persona) => !equipos || !persona.equipo_id || equipos.includes(Number(persona.equipo_id)))
+    .filter((persona) => {
+      const datos = textoBuscable(
+        [persona.nombre, persona.email, getRoleLabel(persona.rol), persona.equipo_nombre].join(" ")
+      );
+      return palabras.every((palabra) => datos.includes(palabra));
+    })
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
+    .slice(0, limite);
 }
 
 async function searchAll(actor, filters = {}) {
-  return isOperationalPgEnabled() ? searchPg(actor, filters) : searchSqlite(actor, filters);
+  const texto = leerTexto(filters);
+  const limite = leerLimite(filters.limit);
+  const [solicitudes, personas] = await Promise.all([
+    buscarSolicitudes(actor, { texto, empresa: filters.empresa }, limite),
+    buscarPersonas(actor, filters, texto, limite),
+  ]);
+
+  return {
+    query: texto,
+    solicitudes: solicitudes.map((fila) => ({
+      ...fila,
+      tipo: "solicitud",
+      titulo: `Solicitud #${fila.id}`,
+      descripcion: `${fila.producto} | ${fila.equipo} | ${fila.estado}`,
+      meta: fila.solicitante,
+    })),
+    usuarios: personas.map((persona) => ({
+      tipo: "usuario",
+      id: Number(persona.id),
+      titulo: persona.nombre || persona.email,
+      descripcion: `${getRoleLabel(persona.rol)} | ${persona.equipo_nombre || "Oficina"}`,
+      meta: persona.email || null,
+    })),
+  };
 }
 
 module.exports = {

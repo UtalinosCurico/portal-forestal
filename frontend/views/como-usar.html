@@ -1,49 +1,23 @@
-<div class="view-grid">
-  <section class="card full guide-embed-card">
-    <div class="section-head compact-head">
-      <div>
-        <h4>Tutorial interactivo</h4>
-        <p class="muted-text">
-          Video guiado para aprender a enviar solicitudes detalladas dentro del portal.
-        </p>
-      </div>
-      <a
-        class="action-btn secondary"
-        href="https://embed.app.guidde.com/playbooks/eyF5Bx7uSAom6w2o6bNGbq?"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Abrir en otra pestaña
-      </a>
-    </div>
+<div class="pagina como-usar">
+  <header class="encabezado">
+    <h1>Cómo usar el portal</h1>
+  </header>
 
-    <div class="guide-embed-wrapper">
-      <iframe
-        src="https://embed.app.guidde.com/playbooks/eyF5Bx7uSAom6w2o6bNGbq?"
-        title="Enviar solicitudes detalladas en el portal"
-        frameborder="0"
-        referrerpolicy="unsafe-url"
-        allowfullscreen="true"
-        allow="clipboard-write"
-        sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-forms allow-same-origin allow-presentation"
-      ></iframe>
-    </div>
-  </section>
+  <ol class="pasos" id="ayuda-pasos"></ol>
 
-  <section class="card full">
-    <div class="section-head compact-head">
-      <div>
-        <h4>Contacto</h4>
-        <p class="muted-text">Apoyo para dudas o problemas de uso.</p>
-      </div>
-    </div>
-    <div class="support-card">
-      <img src="/assets/portal-logo.svg" alt="Soporte" class="brand-logo support-logo" />
-      <div>
-        <strong>Diego Astete</strong>
-        <p>Si necesitas apoyo con el portal o con el tutorial, escribe directamente a este correo.</p>
-        <a href="mailto:diego.astete@maulenorte.cl">diego.astete@maulenorte.cl</a>
-      </div>
-    </div>
-  </section>
+  <div class="ayuda-dos">
+    <section class="panel" aria-labelledby="ayuda-estados-titulo">
+      <h2 id="ayuda-estados-titulo">Qué significa cada estado</h2>
+      <dl id="ayuda-estados"></dl>
+    </section>
+
+    <section class="panel" aria-labelledby="ayuda-video-titulo">
+      <h2 id="ayuda-video-titulo">Video: cómo pedir</h2>
+      <p>Un minuto. También se entiende sin sonido.</p>
+      <video class="ayuda-video" id="ayuda-video" controls playsinline preload="none" width="780" height="1344" aria-label="Cómo pedir desde el celular"></video>
+      <h2>¿Algo no funciona?</h2>
+      <p id="ayuda-contacto"></p>
+      <button type="button" class="boton suave" id="ayuda-escribir">Ideas y errores</button>
+    </section>
+  </div>
 </div>

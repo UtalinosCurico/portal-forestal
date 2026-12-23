@@ -142,8 +142,8 @@ function simularNivelAMantener({
       semanas_observadas: serie.length,
       semanas_necesarias: MINIMO_SEMANAS,
       mensaje:
-        `Al dejar fuera ${semanasAtipicas.size} semana(s) atipica(s) quedan ` +
-        `${serie.length} semanas, y hacen falta ${MINIMO_SEMANAS}.`,
+        `Sin contar las semanas con pedidos fuera de lo normal quedan ${serie.length}, ` +
+        `y hacen falta ${MINIMO_SEMANAS}.`,
     };
   }
 
@@ -155,8 +155,8 @@ function simularNivelAMantener({
       semanas_con_consumo: semanasConConsumo,
       semanas_con_consumo_necesarias: MINIMO_SEMANAS_CON_CONSUMO,
       mensaje:
-        `Este producto se pidio en ${semanasConConsumo} semana(s) distinta(s). ` +
-        `Hacen falta ${MINIMO_SEMANAS_CON_CONSUMO} para estimar cuanto conviene mantener.`,
+        `Este producto se pidió en ${semanasConConsumo} ${semanasConConsumo === 1 ? "semana" : "semanas"}. ` +
+        `Hacen falta ${MINIMO_SEMANAS_CON_CONSUMO} para estimar cuánto conviene mantener.`,
     };
   }
 
@@ -243,9 +243,9 @@ function simularNivelAMantener({
     },
 
     advertencia_censura:
-      "Se simula sobre lo que se pidio, no sobre lo que se necesito. Si alguna " +
-      "vez algo se acabo y nadie lo pidio, ese consumo no quedo registrado en " +
-      "ninguna parte y esta simulacion no lo puede ver.",
+      "Se simula sobre lo que se pidió, no sobre lo que se necesitó. Si alguna " +
+      "vez algo se acabó y nadie lo pidió, ese consumo no quedó registrado en " +
+      "ninguna parte y esta simulación no lo puede ver.",
   };
 }
 
@@ -267,7 +267,7 @@ function calcularSobredispersion(demandaSemanal) {
     razon: Math.round(razon * 100) / 100,
     interpretacion:
       razon > 1.5
-        ? "La demanda varia mas de lo que admite una Poisson: usar la simulacion, no una formula"
+        ? "La demanda varía más de lo que admite una Poisson: usar la simulación, no una fórmula"
         : "La demanda es razonablemente pareja",
   };
 }

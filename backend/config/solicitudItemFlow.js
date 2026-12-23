@@ -72,10 +72,23 @@ function isItemStatusReversion(fromStatus, toStatus) {
   return (rank[fromStatus] ?? 0) > (rank[toStatus] ?? 0);
 }
 
+/** Un producto que ya habia avanzado vuelve al principio. */
+function pierdeAvance(fromStatus, toStatus) {
+  return (
+    toStatus === SOLICITUD_ITEM_STATUS.POR_GESTIONAR &&
+    [
+      SOLICITUD_ITEM_STATUS.GESTIONADO,
+      SOLICITUD_ITEM_STATUS.ENVIADO,
+      SOLICITUD_ITEM_STATUS.ENTREGADO,
+    ].includes(fromStatus)
+  );
+}
+
 module.exports = {
   SOLICITUD_ITEM_STATUS,
   SOLICITUD_ITEM_STATUS_LIST,
   ITEM_TRANSITIONS,
   canTransitionItemStatus,
   isItemStatusReversion,
+  pierdeAvance,
 };

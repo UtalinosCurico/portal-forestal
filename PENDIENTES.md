@@ -1,112 +1,65 @@
-# Pendientes y recomendaciones
+# Pendientes
 
-Estado al cierre de esta ronda de trabajo. Escrito para que quien retome
-—incluido yo mismo— no tenga que redescubrir nada.
+Para quien retome el portal: qué falta y qué conviene no repetir.
 
----
+## Por hacer
 
-## 1. Verificar en producción lo que estuvo roto
+### 1. Stock por QR
 
-**Esto primero, antes que cualquier función nueva.**
+La idea grande. Hoy el portal responde cuánto conviene mantener, pero no cuánto
+pedir hoy, porque **no existe el stock** de lo que se consume: la tabla
+`inventario` solo tiene 3 repuestos mecánicos y ninguno de los productos que la
+gente pide.
 
-Dos columnas de la base quedaron acentuadas por error en el commit de tildes y
-solo fallaban en PostgreSQL, es decir **solo en producción**:
+La decisión de fondo no es técnica: **qué representa cada código QR** (la bandeja,
+el producto, o el par producto y bandeja). De eso depende todo el modelo. Los
+códigos se pueden generar en el navegador sin servicios pagados.
 
-| Archivo | Estaba | Corregido |
-|---|---|---|
-| `notificacionesPgService.js` | `n.leída` | `n.leida` |
-| `enviosService.js` | `LOWER(i.código)` | `LOWER(i.codigo)` |
+### 2. Novedades automáticas
 
-La primera está en el `WHERE` de "solo no leídas", que es la consulta que corre
-cada 45 segundos para los avisos. Estuvo rota varios días.
+Que cada cambio aparezca solo en Novedades, corto y como lo escribiría una
+persona. Generar ese texto desde los commits va a sonar exactamente a lo que no se
+quiere: conviene una plantilla corta por tipo de cambio, escrita a mano una vez.
 
-**Qué comprobar:** que lleguen las notificaciones y que el buscador de envíos
-encuentre por código. Si algo sigue raro, `GET /api/admin/error-log` muestra los
-errores que registró el servidor.
+### 3. Borrar lo que quedó por el portal anterior
 
----
+Unas semanas después de publicar: `listPendingItems` y su ruta
+`/api/solicitudes/items/pendientes`. Solo sirven a pestañas viejas abiertas.
 
-## 2. Las solicitudes no cargan hasta apretar "Actualizar"
+## Lo que estaba pendiente y se resolvió con el rediseño
 
-Reportado y **sin resolver**. No quise subir un arreglo sobre una causa no
-confirmada.
-
-**Lo que ya se descartó**, para no repetir el camino:
-
-- *No es el service worker*: usa network-first para las llamadas al servidor, así
-  que no sirve datos viejos salvo que la petición falle.
-- *No es la bandera `isListLoading`* de `solicitudes.js:1847`. Parecía el
-  culpable —si queda en `true`, la carga inicial se salta en silencio— pero esa
-  misma bandera deshabilita el botón Actualizar. Como Actualizar sí funciona, la
-  bandera no está trabada.
-- La carga inicial **sí** se llama (`solicitudes.js:3181`).
-
-**Por dónde seguir:** abrir Solicitudes, ver que no carga, y mirar
-`GET /api/admin/error-log` en ese momento. Puede además que fuera consecuencia
-del bug de `n.leida`; conviene reintentar ahora que está corregido.
-
----
-
-## 3. El chat al cerrarse
-
-Al cerrar el chat la vista queda mal posicionada y hay que subir a mano. No se
-siente un panel que abre y cierra. Ya se corrigió que **baje solo al último
-mensaje** al abrirlo, pero el cierre sigue pendiente.
-
----
-
-## 4. Pantalla para leer el feedback
-
-El feedback se guarda y **ahora avisa** a ADMIN y SUPERVISOR, pero todavía no hay
-pantalla para leerlo: solo `GET /api/feedback`. Falta la vista.
-
----
-
-## 5. Novedades automáticas
-
-Que cada cambio aparezca solo en la pestaña Novedades, redactado corto y como lo
-escribiría una persona.
-
-**Advertencia de diseño:** generar ese texto automáticamente desde los commits va
-a sonar exactamente a lo que no se quiere. Conviene una plantilla corta por tipo
-de evento, escrita a mano una vez, y no texto generado.
-
----
-
-## 6. Stock por QR
-
-La idea grande. Hoy el portal responde *"cuánto conviene mantener"* pero no
-*"cuánto pedir hoy"*, porque **no existe el stock** de los insumos que se
-consumen: la tabla `inventario` solo tiene 3 repuestos mecánicos y ninguno de los
-productos que la gente pide.
-
-La decisión de fondo no es técnica: **qué representa cada código QR** —la
-bandeja, el producto, o el par producto-bandeja—. De eso depende todo el modelo.
-Los códigos se pueden generar en el navegador sin servicios pagados.
-
----
+- **Las solicitudes no cargaban hasta apretar “Actualizar”.** La lista se escribió
+  de nuevo: si falla, lo dice y ofrece “Reintentar”.
+- **El chat dejaba la pantalla mal puesta al cerrarse.** Ya no es un panel que se
+  abre y se cierra: es una parte de la solicitud.
+- **No había dónde leer el feedback.** Está en “Ideas y errores”, para ADMIN.
+- **El mismo producto escrito de diez formas.** Al pedir, el nombre se completa
+  solo y se guarda como siempre se ha escrito. Lo que no se puede saber (que
+  “confort” es papel higiénico) lo decide un ADMIN en Reportes, en “Nombres”.
+- **El video de “Cómo usar” estaba en otro sitio** y no se podía corregir. Ahora
+  vive en `frontend/assets/video`, uno con el color de cada empresa y sin
+  nombrarla. La voz se hizo con Qwen3-TTS (Apache 2.0) y la música es propia:
+  se pueden usar sin pagar ni dar crédito. Si la pantalla de pedir cambia, hay que grabarlo de nuevo.
+- **Guardar una solicitud estaba escrito dos veces**, igual que los avisos y el
+  resumen de Inicio: una copia para cada base de datos. Ahora hay una sola.
+- **Dos personas a la vez podían dejar mal una solicitud:** con el estado cambiado
+  o sin ningún producto. Ahora la segunda espera a que termine la primera.
+- **Buscar en la lista daba error 500 publicado.** Solo pasaba en PostgreSQL.
 
 ## Cosas que conviene no repetir
 
-**Los reemplazos masivos de texto necesitan verse ejecutando.** El script de
-tildes pasó revisión de sintaxis y 54 tests, y aun así rompió dos columnas SQL y
-64 atributos HTML. Ninguna de esas fallas se ve leyendo el código: se vieron
-abriendo la aplicación y midiendo.
+**Lo que solo falla en PostgreSQL no aparece en local.** Pasó con dos columnas
+acentuadas y con el buscador de la lista. Antes de publicar algo que toque SQL,
+correr las pruebas con `PRUEBA_PG_URL` (ver README).
 
-**Un detector de código muerto no ve las clases que se arman en tiempo de
-ejecución.** Reportó 69 clases CSS sin uso; varias se construyen con
-`item-status-${normalized}` y borrarlas habría dejado los estados sin color.
+**Los reemplazos masivos de texto necesitan verse ejecutando.** Un script de tildes
+pasó la revisión de sintaxis y 54 pruebas, y aun así rompió dos columnas SQL y 64
+atributos HTML. Eso se vio abriendo la aplicación.
 
-**Lo que solo falla en PostgreSQL no aparece en local.** Todo lo que toque SQL
-conviene revisarlo pensando en que el entorno de desarrollo usa SQLite y no
-ejecuta esas rutas.
+**Un detector de código muerto no ve las clases que se arman al ejecutar.** Varias
+se construyen con el estado (`data-tono`, por ejemplo): borrarlas habría dejado
+los estados sin color.
 
----
-
-## Estado verificado al cierre
-
-- 100 tests, 0 fallas
-- 0 errores de sintaxis (frontend revisado como módulos ES)
-- 0 caracteres de control, 0 homoglifos, 0 columnas SQL acentuadas
-- `/web`, solicitudes, notificaciones, reportes, dashboard, feedback y equipos
-  responden 200; el registro de errores del servidor está vacío
+**La página nunca se recarga sola.** Costó encontrar por qué el login se recargaba
+sin parar: dos versiones del portal dando vueltas. Por eso cada versión vive en su
+propia dirección y actualizar lo decide la persona.

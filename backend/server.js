@@ -38,9 +38,8 @@ let appInstance = null;
 let appInitPromise = null;
 
 // Sitios que el portal puede mostrar dentro de un iframe: los informes de
-// Power BI (se leen de config/powerbiConfig.js, asi que si se cambia un enlace
-// alla la politica lo sigue sola) y el tutorial de "Como usar"
-// (frontend/views/como-usar.html), que esta alojado en guidde.
+// Power BI. Se leen de config/powerbiConfig.js, asi que si se cambia un enlace
+// alla la politica lo sigue sola.
 function origenesPermitidosEnIframe() {
   const origenes = new Set();
   for (const informe of Object.values(POWERBI_POR_EMPRESA)) {
@@ -50,7 +49,6 @@ function origenesPermitidosEnIframe() {
       // Un enlace mal escrito no debe tumbar el servidor; ese informe no carga.
     }
   }
-  origenes.add("https://embed.app.guidde.com");
   return [...origenes];
 }
 
@@ -64,11 +62,13 @@ function crearEncabezadosDeSeguridad() {
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        // Sin 'unsafe-inline': index.html no lleva scripts en linea (la version
-        // viaja en data-app-version). jsDelivr sirve Chart.js (js/dashboard.js).
-        scriptSrc: ["'self'", "https://cdn.jsdelivr.net"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        // Todo sale de este mismo servidor: ni scripts, ni estilos, ni letras de
+        // otros sitios. index.html no lleva scripts en linea (la version viaja
+        // en data-app-version); los estilos en linea son las medidas de los
+        // graficos.
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'"],
         imgSrc: ["'self'", "data:", "blob:"],
         connectSrc: ["'self'"],
         frameSrc: origenesPermitidosEnIframe(),
@@ -80,13 +80,26 @@ function crearEncabezadosDeSeguridad() {
         frameAncestors: ["'self'"],
       },
     },
-    // COEP exigiria que el iframe de Power BI y Google Fonts mandaran
-    // encabezados que no mandan: los dejaria en blanco.
+    // COEP exigiria que el iframe de Power BI mandara encabezados que no manda:
+    // lo dejaria en blanco.
     crossOriginEmbedderPolicy: false,
     frameguard: { action: "sameorigin" },
     // No "no-referrer": Power BI y los enlaces externos necesitan el origen.
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   });
+}
+
+// La version desplegada: los primeros ocho caracteres del commit en Vercel. Si
+// ese dato faltara se usa la fecha, porque lo publicado con un nombre queda
+// guardado en los equipos: "local" para siempre los dejaria pegados.
+function versionDelPortal() {
+  const commit = (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 8);
+  if (commit) {
+    return commit;
+  }
+  return process.env.VERCEL || process.env.NODE_ENV === "production"
+    ? new Date().toISOString().slice(0, 10).replaceAll("-", "")
+    : "local";
 }
 
 function createApp() {
@@ -99,9 +112,17 @@ function createApp() {
   app.use(express.json({ limit: REQUEST_BODY_LIMIT }));
   app.use(bodyParser.urlencoded({ extended: true, limit: REQUEST_BODY_LIMIT }));
 
+  // Con esto una pestaña abierta hace dias se entera de que hay una version
+  // nueva y ofrece actualizar, sin recargarse sola.
+  app.use("/api", (req, res, next) => {
+    res.set("X-Portal-Version", versionDelPortal());
+    next();
+  });
+
   // Endpoints públicos.
+  // Quien escribe la direccion a mano, sin /web, tambien llega al portal.
   app.get("/", (req, res) => {
-    res.send("Portal de Solicitudes funcionando");
+    res.redirect(302, "/web");
   });
   app.use("/api/auth", authRoutes);
 
@@ -133,11 +154,11 @@ function createApp() {
   // entro cada persona. Con dos versiones dando vueltas el navegador cree que
   // hay un service worker nuevo en cada carga y la pantalla se recarga sola.
   function serveIndexWithVersion(req, res) {
-    const sha = (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 8);
-    const version = sha || new Date().toISOString().slice(0, 10).replace(/-/g, "");
     try {
       const html = fs.readFileSync(path.join(FRONTEND_DIR, "index.html"), "utf8")
-        .replaceAll("__APP_VER__", version);
+        .replaceAll("__APP_VER__", versionDelPortal());
+      // Siempre se pregunta por ella: es la que dice que version toca.
+      res.set("Cache-Control", "no-cache");
       res.type("html").send(html);
     } catch {
       res.sendFile(path.join(FRONTEND_DIR, "index.html"));
@@ -146,6 +167,19 @@ function createApp() {
 
   app.get(["/web", "/index.html"], serveIndexWithVersion);
 
+  // Los archivos de cada version viven en su propia direccion
+  // (/v/<version>/js/...): el navegador los guarda para siempre y un cambio
+  // publicado nunca se mezcla con lo que quedo guardado. En Vercel los entrega
+  // directo la ruta equivalente de vercel.json.
+  const enVercel = Boolean(process.env.VERCEL_GIT_COMMIT_SHA);
+  app.use(
+    "/v/:version",
+    express.static(FRONTEND_DIR, {
+      index: false,
+      immutable: enVercel,
+      maxAge: enVercel ? "1y" : 0,
+    })
+  );
   app.use(express.static(FRONTEND_DIR, { index: false }));
 
   app.use(notFoundHandler);

@@ -71,8 +71,13 @@ function normalizeUnidad(unidad) {
 function pickNombreVisible(variantes = []) {
   let elegido = "";
   let mejorConteo = -1;
+  // Escrito todo en mayusculas o todo en minusculas solo si no hay otro.
+  const cuidados = variantes.filter(({ nombre }) => {
+    const texto = String(nombre || "").trim();
+    return texto !== texto.toUpperCase() && texto !== texto.toLowerCase();
+  });
 
-  for (const { nombre, conteo } of variantes) {
+  for (const { nombre, conteo } of cuidados.length ? cuidados : variantes) {
     const texto = String(nombre || "").trim();
     if (!texto) {
       continue;
@@ -87,6 +92,25 @@ function pickNombreVisible(variantes = []) {
   }
 
   return elegido;
+}
+
+const PALABRAS_CORTAS = /^(de|del|la|las|el|los|con|sin|para|por|y|o|a|en)$/i;
+
+/**
+ * Deja presentable un nombre escrito a la rapida: sin espacios de mas, partiendo
+ * con mayuscula y sin gritar. Las siglas, medidas y modelos quedan como estan.
+ */
+function ordenarNombre(nombre) {
+  const texto = String(nombre ?? "").replace(/\s+/g, " ").trim();
+  const grita = texto === texto.toUpperCase() && /\p{L}{4}/u.test(texto);
+  const calmado = grita
+    ? texto.replace(/\S+/g, (palabra) =>
+        PALABRAS_CORTAS.test(palabra) || (/\p{L}{4}/u.test(palabra) && !/\d/.test(palabra))
+          ? palabra.toLowerCase()
+          : palabra
+      )
+    : texto;
+  return calmado.charAt(0).toUpperCase() + calmado.slice(1);
 }
 
 /** Distancia de Levenshtein acotada, para sugerir posibles duplicados. */
@@ -147,6 +171,12 @@ function difierenSoloEnNumeros(a, b) {
   return soloLetras(a) === soloLetras(b);
 }
 
+/** Los numeros mandan: "cadena 18" y "cadena 20" nunca son el mismo producto. */
+function sonCasiIguales(a, b, umbral = 0.85) {
+  const numeros = (clave) => (clave.match(/\d+/g) || []).join(" ");
+  return a !== b && numeros(a) === numeros(b) && similitud(a, b) >= umbral;
+}
+
 function detectarPosiblesDuplicados(claves = [], { umbral = 0.82, maximo = 25 } = {}) {
   const sugerencias = [];
   const lista = [...claves].filter(Boolean);
@@ -182,7 +212,9 @@ function detectarPosiblesDuplicados(claves = [], { umbral = 0.82, maximo = 25 } 
 module.exports = {
   buildProductoKey,
   normalizeUnidad,
+  ordenarNombre,
   pickNombreVisible,
   detectarPosiblesDuplicados,
   similitud,
+  sonCasiIguales,
 };

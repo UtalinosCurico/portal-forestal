@@ -182,7 +182,7 @@ function construirHerramientas(actor, opciones = {}) {
           productos: recortar(s.resumen_items || s.repuesto),
           total_productos: s.total_items,
           total_unidades: s.total_unidades,
-          creada: String(s.created_at || "").slice(0, 10),
+          creada: formatChileDateKey(s.created_at),
           dias_sin_movimiento: s.dias_sin_movimiento,
         })),
       });
