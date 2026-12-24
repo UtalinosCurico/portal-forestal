@@ -1,0 +1,206 @@
+/* La barra y la ventana de opinión de la zona de prueba. */
+
+:root {
+  --zona: 44px;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --zona: 52px;
+  }
+}
+
+.zona-barra {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: calc(var(--zona) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 16px 0;
+  background: #ffe9b8;
+  color: #4a2f00;
+  font-size: 0.875rem;
+}
+
+.zona-barra p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.zona-barra a {
+  padding: 12px 0;
+  color: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.zona-opinar {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #4a2f00;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+body {
+  padding-top: calc(var(--zona) + env(safe-area-inset-top));
+}
+
+.arranque,
+.acceso {
+  min-height: calc(100dvh - var(--zona)) !important;
+}
+
+@media (min-width: 1000px) {
+  .portal {
+    height: calc(100dvh - var(--zona));
+  }
+}
+
+@media (max-width: 999px) {
+  /* La barra ya deja libre el borde de arriba del celular. */
+  .banda {
+    inset: calc(var(--zona) + env(safe-area-inset-top)) 0 auto;
+    height: var(--alto-banda);
+    padding-top: 0;
+  }
+
+  .portal {
+    min-height: calc(100dvh - var(--zona));
+    padding-top: var(--alto-banda);
+  }
+
+  html.con-franja .portal {
+    padding-top: calc(var(--alto-banda) + 34px);
+  }
+
+  .franja {
+    inset: calc(var(--zona) + var(--alto-banda) + env(safe-area-inset-top)) 0 auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .zona-barra {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .zona-barra p {
+    line-height: 1.2;
+  }
+
+  .zona-barra p span {
+    display: block;
+    font-size: 0.75rem;
+  }
+
+  .zona-barra a,
+  .zona-opinar {
+    font-size: 0.8125rem;
+  }
+
+  .zona-opinar {
+    padding: 0 10px;
+  }
+}
+
+.zona-ventana {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 24px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #15191c;
+  box-shadow: 0 10px 34px rgb(16 24 32 / 0.2);
+}
+
+.zona-ventana::backdrop {
+  background: rgb(16 24 32 / 0.45);
+}
+
+.zona-ventana h2 {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+}
+
+.zona-ventana fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.zona-ventana legend,
+.zona-campo {
+  margin-bottom: 8px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.zona-ventana fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #cbd3d9;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.zona-ventana fieldset label:has(:checked) {
+  border-color: #2f4a5b;
+  background: #e9f0f4;
+}
+
+.zona-campo {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.zona-campo textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #cbd3d9;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.zona-error {
+  margin: 0 0 12px;
+  color: #982424;
+  font-size: 0.9375rem;
+}
+
+.zona-error:empty {
+  display: none;
+}
+
+.zona-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.zona-gracias p,
+#zona-pedido p {
+  margin: 0 0 20px;
+}

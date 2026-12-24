@@ -1,0 +1,30 @@
+<div class="pagina reportes">
+  <header class="encabezado">
+    <div>
+      <h1>Reportes</h1>
+      <p id="rep-rango"></p>
+    </div>
+    <label class="sr-only" for="rep-equipo">Equipo</label>
+    <select id="rep-equipo"></select>
+    <button class="boton suave" type="button" id="rep-excel"></button>
+  </header>
+
+  <div class="rep-filtros">
+    <div class="chips" id="rep-periodos" role="group" aria-label="Período"></div>
+    <form class="rep-fechas hidden" id="rep-fechas">
+      <label>Desde <input type="date" name="desde" /></label>
+      <label>Hasta <input type="date" name="hasta" /></label>
+    </form>
+  </div>
+
+  <nav class="pestanas" id="rep-pestanas" aria-label="Partes del reporte"></nav>
+
+  <div id="rep-cuerpo">
+    <div id="rep-estado"><div class="cargando"><i></i><i></i><i></i><i></i></div></div>
+    <div class="rep-panel hidden" data-panel="resumen"></div>
+    <div class="rep-panel hidden" data-panel="comprar"></div>
+    <div class="rep-panel hidden" data-panel="productos"></div>
+    <div class="rep-panel hidden" data-panel="equipos"></div>
+    <div class="rep-panel hidden" data-panel="nombres"></div>
+  </div>
+</div>

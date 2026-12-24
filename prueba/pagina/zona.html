@@ -1,0 +1,42 @@
+    <div class="zona-barra" id="zona-barra" role="region" aria-label="Zona de prueba">
+      <p><strong>Zona de prueba</strong> <span>Aquí no se envía nada.</span></p>
+      <button class="zona-opinar" id="zona-opinar" type="button">Dar mi opinión</button>
+      <a href="/web">Volver al portal</a>
+    </div>
+
+    <dialog class="zona-ventana" id="zona-ventana" aria-labelledby="zona-titulo">
+      <form id="zona-form">
+        <h2 id="zona-titulo">¿Qué le parece este formato?</h2>
+        <fieldset>
+          <legend>¿Cuál prefiere?</legend>
+          <label><input type="radio" name="prefiere" value="Prefiere el nuevo" required /><span>El nuevo</span></label>
+          <label><input type="radio" name="prefiere" value="Prefiere el actual" /><span>El actual</span></label>
+          <label><input type="radio" name="prefiere" value="Le da lo mismo" /><span>Me da lo mismo</span></label>
+        </fieldset>
+        <label class="zona-campo">Qué le gusta
+          <textarea name="gusta" rows="3" maxlength="450"></textarea>
+        </label>
+        <label class="zona-campo">Qué no le gusta o cambiaría
+          <textarea name="cambiaria" rows="3" maxlength="450"></textarea>
+        </label>
+        <p class="zona-error" id="zona-error" role="alert"></p>
+        <div class="zona-botones">
+          <button class="boton suave" id="zona-cerrar" type="button">Cancelar</button>
+          <button class="boton" type="submit">Enviar opinión</button>
+        </div>
+      </form>
+      <div class="zona-gracias" id="zona-gracias" hidden>
+        <h2>Gracias por su opinión</h2>
+        <p>Ya la recibió administración.</p>
+        <button class="boton" id="zona-listo" type="button">Seguir probando</button>
+      </div>
+    </dialog>
+
+    <dialog class="zona-ventana" id="zona-pedido" aria-labelledby="zona-pedido-titulo">
+      <h2 id="zona-pedido-titulo">Esta solicitud es de prueba</h2>
+      <p>No llegó a nadie. Si la necesita de verdad, ingrésela en el portal.</p>
+      <form class="zona-botones" method="dialog">
+        <a class="boton suave" href="/web">Volver al portal</a>
+        <button class="boton">Seguir probando</button>
+      </form>
+    </dialog>

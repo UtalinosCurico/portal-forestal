@@ -1,0 +1,24 @@
+<div class="pagina inicio">
+  <header class="encabezado">
+    <div>
+      <h1 id="inicio-fecha"></h1>
+      <p id="inicio-lugar"></p>
+    </div>
+    <a class="boton solo-pc" href="#/solicitudes/nueva" id="inicio-pedir">Nueva solicitud</a>
+  </header>
+
+  <nav class="cifras" id="inicio-cifras" aria-label="Solicitudes por bandeja"></nav>
+
+  <div class="inicio-dia" id="inicio-dia"></div>
+
+  <section class="panel inicio-periodo hidden" id="inicio-periodo" aria-labelledby="inicio-periodo-titulo">
+    <header class="encabezado">
+      <h2 id="inicio-periodo-titulo">Lo pedido en el período</h2>
+      <div class="segmentado" id="inicio-rangos" role="group" aria-label="Período"></div>
+      <label class="sr-only" for="inicio-equipo">Equipo</label>
+      <select id="inicio-equipo"></select>
+      <button class="boton suave" type="button" id="inicio-excel"></button>
+    </header>
+    <div class="inicio-graficos" id="inicio-graficos"></div>
+  </section>
+</div>

@@ -1,0 +1,24 @@
+<div class="solicitudes" id="solicitudes" data-panel="bandeja">
+  <header class="sol-barra">
+    <h1 class="solo-pc">Solicitudes</h1>
+    <a class="boton solo-pc" id="sol-nueva" href="#/solicitudes/nueva"></a>
+  </header>
+
+  <div class="cifras sol-bandejas" id="sol-bandejas" role="group" aria-label="Bandejas"></div>
+
+  <section class="sol-lista" id="sol-lista" aria-label="Lista de solicitudes">
+    <div class="sol-buscar">
+      <label class="buscador" id="sol-buscador">
+        <span class="sr-only">Buscar en esta bandeja</span>
+        <input id="sol-texto" type="search" placeholder="Producto, equipo o Nº" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+      </label>
+      <button class="boton-icono" id="sol-filtros" type="button" aria-label="Filtrar por equipo o fecha" title="Filtrar"></button>
+      <button class="boton-icono" id="sol-mas" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Más opciones"></button>
+    </div>
+    <div class="sol-filtros-puestos hidden" id="sol-filtros-puestos"></div>
+    <div class="sol-filas" id="sol-filas"></div>
+  </section>
+
+  <section class="sol-detalle" id="sol-detalle" aria-label="Solicitud abierta"></section>
+  <section class="sol-pedir" id="sol-pedir" aria-label="Nueva solicitud"></section>
+</div>

@@ -2799,6 +2799,7 @@ async function flushOfflineQueue() {
 
 async function bootstrap() {
   applyPlatformHints();
+  import("/js/aviso-temporal.js").then((m) => m.mostrarAvisoTemporal()).catch(() => {});
   registerPWA();
   registerOfflineDetection();
   registerEvents();

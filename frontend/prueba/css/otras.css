@@ -1,0 +1,368 @@
+/* Usuarios, Power BI y Cómo usar */
+
+/* ── Usuarios ────────────────────────────────────────────────────────────── */
+
+.usu-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.usu-barra .buscador {
+  flex: 1 1 260px;
+}
+
+.usu-barra select {
+  width: auto;
+}
+
+#usu-lista > :is(.cargando, .vacio) {
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+/* Cada equipo en su tarjeta: el nombre a la izquierda y su gente al lado. */
+.usu-grupo {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.usu-grupo + .usu-grupo {
+  margin-top: 14px;
+}
+
+.usu-grupo > header {
+  padding: 22px 20px;
+}
+
+.usu-grupo h2 {
+  font-size: 1rem;
+}
+
+.usu-grupo header p {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+.usu-grupo ul {
+  padding: 8px;
+}
+
+.usu-fila {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.9fr) 44px;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 56px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 12px;
+}
+
+.usu-nombre {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usu-nombre strong {
+  font-weight: 650;
+}
+
+.usu-nombre small {
+  margin-left: 4px;
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+/* Toda la fila abre la ficha; el boton de opciones queda encima. */
+button.usu-nombre::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  cursor: pointer;
+}
+
+.usu-fila:has(button.usu-nombre:hover) {
+  background: var(--fondo);
+}
+
+button.usu-nombre:focus-visible {
+  outline: none;
+}
+
+.usu-fila:has(button.usu-nombre:focus-visible) {
+  outline: 2px solid var(--acento);
+  outline-offset: -2px;
+}
+
+.usu-correo,
+.usu-rol {
+  color: var(--texto-2);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.usu-rol small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+.usu-fila > .boton-icono {
+  z-index: 1;
+}
+
+.usu-fuera {
+  padding: 14px 16px;
+  color: var(--texto-2);
+  font-size: 0.9375rem;
+}
+
+.vacio + .usu-fuera {
+  margin-top: -28px;
+  padding-bottom: 36px;
+  text-align: center;
+}
+
+.usu-clave {
+  display: flex;
+  gap: 8px;
+}
+
+.usu-clave input {
+  font-variant-numeric: tabular-nums;
+}
+
+.usu-datos {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.usu-datos dt {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+}
+
+.usu-datos dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 999px) {
+  .usu-barra .buscador,
+  .usu-barra .segmentado {
+    flex-basis: 100%;
+  }
+
+  .usu-barra select {
+    width: 100%;
+  }
+
+  .usu-barra .segmentado > * {
+    gap: 5px;
+    padding: 0 6px;
+  }
+
+  .usu-grupo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usu-grupo > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 14px 16px 0;
+  }
+
+  .usu-fila {
+    grid-template-columns: auto minmax(0, 1fr) 40px;
+    gap: 0 12px;
+    padding: 9px 0 9px 8px;
+  }
+
+  .usu-fila > .avatar {
+    grid-area: 1 / 1 / span 3;
+  }
+
+  .usu-nombre {
+    grid-area: 1 / 2;
+  }
+
+  .usu-rol {
+    grid-area: 2 / 2;
+    font-size: 0.875rem;
+  }
+
+  .usu-correo {
+    grid-area: 3 / 2;
+    color: var(--texto-suave);
+    font-size: 0.875rem;
+  }
+
+  .usu-fila > .boton-icono {
+    grid-area: 1 / 3 / span 3;
+  }
+
+  #form-usuario > .de-corrido {
+    grid-column: span 12;
+  }
+}
+
+/* ── Power BI ────────────────────────────────────────────────────────────── */
+
+.powerbi,
+#powerbi-caja {
+  display: grid;
+  min-height: calc(100dvh - var(--alto-banda) - var(--alto-barra));
+}
+
+.powerbi iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.powerbi .cargando {
+  padding: 24px;
+}
+
+.powerbi .vacio {
+  align-content: center;
+}
+
+/* ── Cómo usar ───────────────────────────────────────────────────────────── */
+
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.pasos li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px 20px 20px;
+  border-radius: var(--radio-grande);
+  background: var(--superficie);
+  box-shadow: var(--sombra-tarjeta);
+  counter-increment: paso;
+}
+
+.pasos h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.0625rem;
+}
+
+.pasos h2::before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--acento-suave);
+  color: var(--acento-texto);
+  content: counter(paso);
+}
+
+.pasos p {
+  color: var(--texto-2);
+}
+
+.pasos a {
+  justify-self: start;
+  margin-top: 4px;
+  font-weight: 650;
+}
+
+.ayuda-dos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.ayuda-dos > .panel {
+  padding: 18px 20px 20px;
+}
+
+.ayuda-dos h2 {
+  font-size: 1.0625rem;
+}
+
+.ayuda-dos p {
+  margin: 4px 0 12px;
+  color: var(--texto-2);
+}
+
+.ayuda-dos h2:not(:first-child) {
+  margin-top: 26px;
+}
+
+.ayuda-dos dl {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.ayuda-dos dl > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+}
+
+.ayuda-dos dd {
+  margin: 0;
+  color: var(--texto-2);
+}
+
+.ayuda-video {
+  display: block;
+  width: min(100%, 340px);
+  height: auto;
+  border-radius: var(--radio-grande);
+  background: var(--banda);
+}
+
+@media (max-width: 999px) {
+  .pasos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pasos li {
+    padding: 16px;
+  }
+
+  .pasos a {
+    margin-bottom: -8px;
+    padding-block: 8px;
+  }
+
+  .ayuda-dos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ayuda-dos > .panel {
+    padding: 16px;
+  }
+}
