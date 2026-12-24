@@ -4,7 +4,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { olvidarModulos } = require("./apoyo/olvidarModulos");
+function clearModule(modulePath) {
+  try {
+    delete require.cache[require.resolve(modulePath)];
+  } catch {
+    // Ignorar si no estaba cargado.
+  }
+}
 
 async function setupSqliteScenario() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "portal-fmn-notifications-"));
@@ -16,7 +22,18 @@ async function setupSqliteScenario() {
   delete process.env.POSTGRES_PRISMA_URL;
   delete process.env.OPERATIONAL_DATABASE_URL;
 
-  olvidarModulos();
+  [
+    "../db/database",
+    "../database/db",
+    "../database/init",
+    "../services/notificacionesService",
+    "../services/notificacionesPgService",
+    "../services/pushService",
+    "../services/solicitudesPgService",
+    "../services/operationalPgStore",
+    "../services/userStore",
+    "../services/solicitudesService",
+  ].forEach(clearModule);
 
   const { initDatabase } = require("../database/init");
   const { all, get, run } = require("../db/database");

@@ -1,21 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Portal de Solicitudes">
-  <!-- La marca del portal: una solicitud, un pino y el visto de lista.
-       Es la misma para todos a proposito: no lleva el nombre ni el color de
-       ninguna empresa. Los PNG de esta carpeta salen de este dibujo. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Portal de Solicitudes">
+  <!-- Marca del portal: una solicitud con el visto de gestionada.
+       Es la misma para las dos empresas a proposito. El portal lo comparten
+       Maule Norte y Forest Saint, asi que el simbolo no puede pertenecer a
+       ninguna: lo que distingue a cada una es el color y el selector del menu.
+       Los tonos son pizarra, ni verdes ni morados, para no leerse como el
+       color de una de las dos.
+       Lleva fondo claro propio porque se usa tanto sobre la barra lateral
+       oscura como sobre la tarjeta clara del login. -->
   <defs>
-    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#33687a"/><stop offset="1" stop-color="#142d3a"/></linearGradient>
-    <linearGradient id="hoja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe9ec"/></linearGradient>
-    <linearGradient id="visto" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc85a"/><stop offset="1" stop-color="#ee9422"/></linearGradient>
+    <linearGradient id="portalFondo" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#f7f9fb" />
+      <stop offset="100%" stop-color="#e4eaef" />
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="116" fill="url(#fondo)"/>
-  <g>
-    <rect x="164" y="72" width="246" height="330" rx="36" fill="#8dbac3" opacity=".42" transform="rotate(9 287 237)"/>
-    <path d="M136 74h166l88 88v232a38 38 0 0 1-38 38H136a38 38 0 0 1-38-38V112a38 38 0 0 1 38-38z" fill="url(#hoja)"/>
-    <path d="M302 74l88 88h-54a34 34 0 0 1-34-34z" fill="#a9c6cc"/>
-    <path d="M222 138l-54 84h22l-36 60h24l-50 82h80v32h14z" fill="#2f9488"/>
-    <path d="M222 138l54 84h-22l36 60h-24l50 82h-80v32h-14z" fill="#17605f"/>
-    <circle cx="374" cy="378" r="92" fill="#1a3b48"/>
-    <circle cx="374" cy="378" r="74" fill="url(#visto)"/>
-    <path d="M339 380l26 26 45-51" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="64" cy="64" r="60" fill="url(#portalFondo)" />
+  <circle cx="64" cy="64" r="58" fill="none" stroke="#3f5666" stroke-width="4" />
+
+  <!-- Hoja de solicitud -->
+  <rect x="34" y="26" width="52" height="66" rx="7"
+        fill="#ffffff" stroke="#3f5666" stroke-width="5" />
+
+  <!-- Renglones -->
+  <g stroke="#8ea3b3" stroke-width="5" stroke-linecap="round">
+    <line x1="46" y1="44" x2="74" y2="44" />
+    <line x1="46" y1="57" x2="74" y2="57" />
+    <line x1="46" y1="70" x2="62" y2="70" />
   </g>
+
+  <!-- Visto de gestionada -->
+  <circle cx="88" cy="88" r="24" fill="#42708f" stroke="#f7f9fb" stroke-width="5" />
+  <path d="M78 88l7 7 13-14" fill="none" stroke="#ffffff" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round" />
 </svg>

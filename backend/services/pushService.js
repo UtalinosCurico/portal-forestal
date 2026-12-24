@@ -351,8 +351,7 @@ function buildPushPayload(notification) {
   return {
     title: notification?.titulo || "Portal de Solicitudes",
     body: notification?.mensaje || "Tienes una notificación nueva.",
-    // Al tocar el aviso se abre la solicitud de la que habla, no la portada.
-    url: notification?.referencia_id ? `/web#/solicitudes/${notification.referencia_id}` : "/web",
+    url: "/web",
     notificationId: notification?.id || null,
     solicitudId: notification?.referencia_id || null,
   };

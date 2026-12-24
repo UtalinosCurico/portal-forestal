@@ -8,38 +8,11 @@ const alertasService = require("../services/alertasService");
 
 const router = express.Router();
 
-// Quien puede entrar a Solicitudes. Que ve cada uno lo decide el servicio: faena
-// solo su equipo, la oficina la empresa que tenga elegida.
-const TODOS = [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR];
-const OFICINA = [ROLES.ADMIN, ROLES.SUPERVISOR];
-
-// El portal pide las fotos del chat por separado (?fotos=aparte). Sin ese aviso
-// se mandan como siempre, para quien tenga abierta una version anterior.
-function pideFotosAparte(req) {
-  return req.query.fotos === "aparte";
-}
-
-/** La cola del telefono avisa asi cuando no sabe si el envio anterior llego. */
-const esReenvioRepetido = async (req, solicitudId) =>
-  Boolean(req.get("X-Portal-Reenvio")) &&
-  solicitudesService.yaHabiaLlegado(req.user, solicitudId, req.body || {});
-
-/** Una respuesta que trae la solicitud completa, con o sin las fotos. */
-function conSolicitud(req, data) {
-  if (!pideFotosAparte(req) || !data) {
-    return data;
-  }
-  if (data.solicitud?.mensajes) {
-    return { ...data, solicitud: solicitudesService.sinFotos(data.solicitud) };
-  }
-  return data.mensajes ? solicitudesService.sinFotos(data) : data;
-}
-
 router.use(authenticate);
 
 router.get(
   "/",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const result = await solicitudesService.listSolicitudes(req.user, req.query || {});
     res.json({
@@ -50,40 +23,9 @@ router.get(
   })
 );
 
-// Cuantas hay en cada bandeja, y una marca que cambia cuando algo se mueve.
-router.get(
-  "/resumen",
-  authorize(...TODOS),
-  asyncHandler(async (req, res) => {
-    const data = await solicitudesService.contarBandejas(req.user, req.query || {});
-    res.json({ status: "ok", data });
-  })
-);
-
-// Sugerencias para no volver a escribir lo que se pide siempre.
-router.get(
-  "/productos-frecuentes",
-  authorize(...TODOS),
-  asyncHandler(async (req, res) => {
-    const data = await solicitudesService.listProductosFrecuentes(req.user, req.query || {});
-    res.json({ status: "ok", data });
-  })
-);
-
-// Cambiar varios productos a la vez, de una o de muchas solicitudes.
-router.patch(
-  "/items/estado",
-  authorize(...OFICINA),
-  asyncHandler(async (req, res) => {
-    const data = await solicitudesService.cambiarEstadoDeProductos(req.user, req.body || {});
-    res.json({ status: "ok", mensaje: "Productos actualizados correctamente", data });
-  })
-);
-
-// Solo para pestañas del portal anterior que sigan abiertas (ver listPendingItems).
 router.get(
   "/items/pendientes",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const data = await solicitudesService.listPendingItems(req.user, req.query || {});
     res.json({ status: "ok", data });
@@ -92,7 +34,7 @@ router.get(
 
 router.get(
   "/:id/historial",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const result = await solicitudesService.getSolicitudHistory(req.user, solicitudId, req.query || {});
@@ -106,7 +48,7 @@ router.get(
 
 router.get(
   "/:id/export-pdf",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const result = await solicitudesService.exportSolicitudHistoryPdf(req.user, solicitudId);
@@ -118,12 +60,10 @@ router.get(
 
 router.get(
   "/:id",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
-    const data = await solicitudesService.getSolicitudDetail(req.user, solicitudId, {
-      fotosAparte: pideFotosAparte(req),
-    });
+    const data = await solicitudesService.getSolicitudDetail(req.user, solicitudId);
     res.json({
       status: "ok",
       data,
@@ -133,7 +73,7 @@ router.get(
 
 router.post(
   "/",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const created = await solicitudesService.createSolicitud(req.user, req.body || {});
     const { meta, ...data } = created || {};
@@ -143,7 +83,7 @@ router.post(
       mensaje: mergedIntoPending
         ? `Se actualizó la solicitud pendiente #${meta?.solicitudId} sin crear duplicados`
         : "Solicitud creada correctamente",
-      data: conSolicitud(req, data),
+      data,
       ...(meta ? { meta } : {}),
     });
 
@@ -164,21 +104,21 @@ router.post(
 
 router.put(
   "/:id",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const updated = await solicitudesService.updateSolicitud(req.user, solicitudId, req.body || {});
     res.json({
       status: "ok",
       mensaje: "Solicitud actualizada correctamente",
-      data: conSolicitud(req, updated),
+      data: updated,
     });
   })
 );
 
 router.patch(
   "/:id/archivar",
-  authorize(...OFICINA, ROLES.JEFE_FAENA),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const archivar = (req.body || {}).archivar !== false;
@@ -193,13 +133,9 @@ router.patch(
 
 router.post(
   "/:id/comentarios-proceso",
-  authorize(...OFICINA, ROLES.JEFE_FAENA),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
-    if (await esReenvioRepetido(req, solicitudId)) {
-      res.json({ status: "ok", mensaje: "Ese comentario ya estaba", data: null });
-      return;
-    }
     const created = await solicitudesService.addSolicitudProcessComment(
       req.user,
       solicitudId,
@@ -208,14 +144,14 @@ router.post(
     res.status(201).json({
       status: "ok",
       mensaje: "Comentario de proceso agregado correctamente",
-      data: conSolicitud(req, created),
+      data: created,
     });
   })
 );
 
 router.put(
   "/:id/items/:itemId",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const itemId = Number(req.params.itemId);
@@ -228,14 +164,14 @@ router.put(
     res.json({
       status: "ok",
       mensaje: "Item actualizado correctamente",
-      data: conSolicitud(req, updated),
+      data: updated,
     });
   })
 );
 
 router.post(
   "/:id/items",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const created = await solicitudesService.createSolicitudItem(req.user, solicitudId, req.body || {});
@@ -246,7 +182,7 @@ router.post(
       mensaje: reusedExistingItem
         ? `El producto ya existía en la solicitud #${solicitudId}; no se duplicó`
         : "Item creado correctamente",
-      data: conSolicitud(req, data),
+      data,
       ...(meta ? { meta } : {}),
     });
 
@@ -266,7 +202,7 @@ router.post(
 
 router.delete(
   "/:id/items/:itemId",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const itemId = Number(req.params.itemId);
@@ -274,20 +210,16 @@ router.delete(
     res.json({
       status: "ok",
       mensaje: "Item eliminado correctamente",
-      data: conSolicitud(req, deleted),
+      data: deleted,
     });
   })
 );
 
 router.post(
   "/:id/mensajes",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
-    if (await esReenvioRepetido(req, solicitudId)) {
-      res.json({ status: "ok", mensaje: "Ese mensaje ya estaba", data: null });
-      return;
-    }
     const data = await solicitudesService.createSolicitudMessage(
       req.user,
       solicitudId,
@@ -301,24 +233,9 @@ router.post(
   })
 );
 
-router.get(
-  "/:id/mensajes/:mensajeId/imagen",
-  authorize(...TODOS),
-  asyncHandler(async (req, res) => {
-    const data = await solicitudesService.getImagenDeMensaje(
-      req.user,
-      Number(req.params.id),
-      Number(req.params.mensajeId)
-    );
-    // Una foto enviada no cambia nunca: el navegador puede guardarla.
-    res.set("Cache-Control", "private, max-age=31536000, immutable");
-    res.json({ status: "ok", data });
-  })
-);
-
 router.delete(
   "/:id/mensajes/:mensajeId/imagen",
-  authorize(...TODOS),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.JEFE_FAENA, ROLES.MECANICO, ROLES.OPERADOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const mensajeId = Number(req.params.mensajeId);
@@ -337,14 +254,14 @@ router.delete(
 
 router.delete(
   "/:id",
-  authorize(...OFICINA),
+  authorize(ROLES.ADMIN, ROLES.SUPERVISOR),
   asyncHandler(async (req, res) => {
     const solicitudId = Number(req.params.id);
     const deleted = await solicitudesService.deleteSolicitud(req.user, solicitudId);
     res.json({
       status: "ok",
       mensaje: "Solicitud eliminada correctamente",
-      data: conSolicitud(req, deleted),
+      data: deleted,
     });
   })
 );

@@ -2,18 +2,10 @@
   "lastCommit": "reset-20260427",
   "entries": [
     {
-      "id": "portal-v2-20261223",
-      "tipo": "mejora",
-      "titulo": "Portal nuevo",
-      "descripcion": "- Diseño y logo nuevos, más claros en computador y celular.\n- Todas las solicitudes en una sola pantalla.\n- Al pedir, el nombre del producto se completa solo.\n- Puedes avanzar varios productos juntos.\n- Si no hay señal, tu pedido se guarda y se envía cuando vuelve.\n- Los avisos dicen en qué va cada pedido.\n- Se ve quién despachó y quién recibió.\n- Video corto con voz en “Cómo usar”.",
-      "autor_nombre": "Equipo del portal",
-      "created_at": "2026-12-23T20:15:00.000Z"
-    },
-    {
       "id": "portal-renovado-20260427",
       "tipo": "mejora",
       "titulo": "Portal actualizado",
-      "descripcion": "Seguimos ordenando el portal para que el equipo trabaje con información clara y solicitudes más fáciles de revisar.",
+      "descripcion": "Seguimos ordenando el portal para que el equipo trabaje con informacion clara, solicitudes mas faciles de revisar y novedades importantes en un solo lugar. Desde ahora este espacio mostrara solo avisos utiles y recientes del portal.",
       "autor_nombre": "Equipo del portal",
       "created_at": "2026-04-27T12:00:00.000Z"
     }

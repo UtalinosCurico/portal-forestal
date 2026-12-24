@@ -80,7 +80,7 @@ router.post(
     );
     res.json({
       status: "ok",
-      mensaje: "Contraseña cambiada",
+      mensaje: "Contrasena restablecida correctamente",
       data,
     });
   })

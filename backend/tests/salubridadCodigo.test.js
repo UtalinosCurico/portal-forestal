@@ -143,31 +143,21 @@ test("ninguna columna de la base quedo acentuada dentro de una consulta", () => 
   );
 });
 
-// ── 4. Nada se escribe dos veces, una por motor ─────────────────────────────
-// El portal corre sobre SQLite en local y PostgreSQL en produccion. Mientras hubo
-// dos copias, lo que se corregia en una faltaba en la otra y fallaba solo en
-// produccion. Las consultas pasan por db/consulta, que sirve para los dos.
-test("los servicios no tienen una copia por motor", () => {
-  const servicios = CODIGO_DE_LA_APP.filter((f) =>
-    f.includes(`${path.sep}backend${path.sep}services${path.sep}`)
-  );
-  assert.deepEqual(
-    servicios.map((f) => path.basename(f)).filter((nombre) => /PgService\.js$/.test(nombre)),
-    []
-  );
+// ── 4. Los dos motores tienen que ofrecer lo mismo ─────────────────────────
+// El portal corre sobre SQLite en local y PostgreSQL en produccion. Cada vez
+// que se agrega una notificacion hay que agregarla en los dos servicios; si se
+// olvida uno, funciona en las pruebas y revienta en produccion.
+test("notificacionesService y su gemelo de PostgreSQL exponen lo mismo", () => {
+  const sqlite = require("../services/notificacionesService");
+  const postgres = require("../services/notificacionesPgService");
 
-  const compartidos = servicios.filter(
-    (f) =>
-      f.includes(`${path.sep}solicitudes${path.sep}`) ||
-      /(solicitudes|notificaciones|dashboard)Service\.js$/.test(f)
-  );
-  assert.ok(compartidos.length > 8, "no se encontraron los servicios");
+  const creadoras = Object.keys(sqlite).filter((k) => k.startsWith("create"));
+  const faltantes = creadoras.filter((k) => typeof postgres[k] !== "function");
+
   assert.deepEqual(
-    compartidos
-      .filter((f) => /isOperationalPgEnabled|getOperationalPool|usaPostgres/.test(fs.readFileSync(f, "utf8")))
-      .map((f) => path.basename(f)),
+    faltantes,
     [],
-    "preguntan que motor hay: esa diferencia va en `dialecto`, de db/consulta"
+    `estan en SQLite pero no en PostgreSQL, asi que fallarian solo en produccion: ${faltantes.join(", ")}`
   );
 });
 
@@ -298,84 +288,4 @@ test("cada nombre que se importa con require existe en su modulo", () => {
     }
   }
   assert.deepEqual(faltan, [], `Imports que quedan undefined:\n${faltan.join("\n")}`);
-});
-
-// ── 8. El frontend: modulos, piezas e iconos ───────────────────────────────
-// No hay compilador que avise. Un import con el nombre mal escrito no rompe esa
-// linea: deja el portal entero en blanco, y solo se nota al abrirlo.
-const FRONTEND = path.join(RAIZ, "frontend");
-const MODULOS_FRONTEND = CODIGO_DE_LA_APP.filter(
-  (f) => f.startsWith(path.join(FRONTEND, "js") + path.sep) && f.endsWith(".js")
-);
-
-function exportadosPorModulo(fuente) {
-  const nombres = new Set();
-  for (const m of fuente.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)) {
-    nombres.add(m[1]);
-  }
-  for (const m of fuente.matchAll(/^export\s*\{([^}]+)\}/gm)) {
-    m[1].split(",").forEach((parte) => nombres.add(parte.trim().split(/\s+as\s+/).at(-1)));
-  }
-  return nombres;
-}
-
-test("cada import del frontend existe y trae lo que se le pide", () => {
-  assert.ok(MODULOS_FRONTEND.length > 40, "no se encontraron los modulos del frontend");
-  const malos = [];
-  for (const archivo of MODULOS_FRONTEND) {
-    const texto = fs.readFileSync(archivo, "utf8");
-    const donde = path.relative(FRONTEND, archivo);
-    const revisar = (ruta, nombres) => {
-      const destino = path.resolve(path.dirname(archivo), ruta);
-      if (!fs.existsSync(destino)) {
-        malos.push(`${donde}: no existe ${ruta}`);
-        return;
-      }
-      const hay = exportadosPorModulo(fs.readFileSync(destino, "utf8"));
-      for (const nombre of nombres) {
-        if (!hay.has(nombre)) malos.push(`${donde}: ${ruta} no exporta ${nombre}`);
-        const usos = texto.match(new RegExp(`(?<![\\w$]|[^.]\\.)${nombre.replace("$", "\\$")}(?![\\w$])`, "g")) || [];
-        if (usos.length < 2) malos.push(`${donde}: importa ${nombre} y no lo usa`);
-      }
-    };
-    for (const m of texto.matchAll(/^import\s*\{([^}]+)\}\s*from\s*"([^"]+)"/gm)) {
-      revisar(m[2], m[1].split(",").map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean));
-    }
-    for (const m of texto.matchAll(/^import\s+\*\s+as\s+(\w+)\s+from\s+"([^"]+)"/gm)) {
-      const usados = [...texto.matchAll(new RegExp(`(?<![\\w./])${m[1]}\\.(\\w+)`, "g"))].map((uso) => uso[1]);
-      const destino = path.resolve(path.dirname(archivo), m[2]);
-      const hay = fs.existsSync(destino) ? exportadosPorModulo(fs.readFileSync(destino, "utf8")) : new Set();
-      usados.filter((nombre) => !hay.has(nombre)).forEach((nombre) => malos.push(`${donde}: ${m[2]} no exporta ${nombre}`));
-    }
-    for (const m of texto.matchAll(/import\("([^"]+)"\)/g)) revisar(m[1], []);
-  }
-  assert.deepEqual(malos, [], malos.join("\n"));
-});
-
-test("index.html pide todos los modulos base y ninguna hoja que falte", () => {
-  const html = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
-  const pedidos = [...html.matchAll(/rel="modulepreload" href="\/v\/__APP_VER__\/([^"]+)"/g)].map((m) => m[1]).sort();
-  const base = ["compartido", "nucleo"]
-    .flatMap((carpeta) => fs.readdirSync(path.join(FRONTEND, "js", carpeta)).map((f) => `js/${carpeta}/${f}`))
-    .filter((f) => f !== "js/nucleo/arranque.js")
-    .sort();
-  assert.deepEqual(pedidos, base, "la lista entre <!-- modulos --> quedo atrasada");
-
-  const recursos = [...html.matchAll(/(?:href|src)="\/(?:v\/__APP_VER__\/)?([^"#]+\.[a-z0-9]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(recursos.filter((f) => !fs.existsSync(path.join(FRONTEND, f))), [], "archivos que no existen");
-  const hojas = fs.readdirSync(path.join(FRONTEND, "css")).map((f) => `css/${f}`);
-  assert.deepEqual(hojas.filter((f) => !recursos.includes(f)), [], "hojas de estilo que nadie carga");
-});
-
-test("cada icono que se dibuja existe", () => {
-  const fuente = fs.readFileSync(path.join(FRONTEND, "js", "compartido", "iconos.js"), "utf8");
-  const hay = new Set([...fuente.matchAll(/^\s{2}"?([A-Za-z]+)"?:/gm)].map((m) => m[1]));
-  const faltan = [];
-  for (const archivo of MODULOS_FRONTEND) {
-    const texto = fs.readFileSync(archivo, "utf8");
-    for (const m of texto.matchAll(/(?:\bicono\(|\bicono:\s*)"([A-Za-z]+)"/g)) {
-      if (!hay.has(m[1])) faltan.push(`${path.relative(FRONTEND, archivo)}: ${m[1]}`);
-    }
-  }
-  assert.deepEqual(faltan, []);
 });

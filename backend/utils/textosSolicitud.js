@@ -1,6 +1,10 @@
 // Textos de solicitudes que ve la gente: nombres de estados, acciones del
 // historial, el resumen "Guantes y 2 productos más" y el detalle de cada cambio.
-// Nunca un codigo crudo ("POR_GESTIONAR") ni un campo que no cambio.
+//
+// Estan en un solo lugar porque los escriben dos motores: solicitudesService
+// (SQLite, local) y solicitudesPgService (PostgreSQL, produccion). Con una copia
+// en cada uno el historial terminaba distinto segun donde corriera, y lleno de
+// codigos crudos ("POR_GESTIONAR -> ENVIADO") y campos que no habian cambiado.
 
 const ESTADOS_SOLICITUD = Object.freeze({
   PENDIENTE: "Pendiente",
@@ -21,7 +25,7 @@ const ESTADOS_PRODUCTO = Object.freeze({
   RESUELTO_FAENA: "Resuelto en faena",
 });
 
-// Igual que ACCIONES en frontend/js/compartido/humanizar.js: el PDF y la
+// Igual que formatHistoryActionLabel en frontend/js/solicitudes.js: el PDF y la
 // pantalla deben nombrar cada accion de la misma forma.
 const ACCIONES_HISTORIAL = Object.freeze({
   SOLICITUD_CREADA: "Solicitud creada",
@@ -29,14 +33,11 @@ const ACCIONES_HISTORIAL = Object.freeze({
   SOLICITUD_ACTUALIZADA: "Solicitud actualizada",
   SOLICITUD_ELIMINADA: "Solicitud eliminada",
   SOLICITUD_REUTILIZADA: "Productos agregados a la solicitud",
-  SOLICITUD_ARCHIVADA: "Solicitud archivada",
-  SOLICITUD_RESTAURADA: "Solicitud restaurada",
   ESTADO_ACTUALIZADO: "Estado actualizado",
   ESTADO_AUTO_POR_PRODUCTOS: "Estado ajustado por productos",
   COMENTARIO_PROCESO: "Comentario de proceso",
   ITEM_CREADO: "Producto agregado",
   ITEM_ACTUALIZADO: "Producto actualizado",
-  ITEMS_ACTUALIZADOS: "Productos actualizados",
   ITEM_ELIMINADO: "Producto eliminado",
   ESTADO_ITEM_REVERTIDO: "Producto revertido",
   MENSAJE_ENVIADO: "Mensaje enviado",
@@ -218,16 +219,6 @@ function detalleProductoEliminado(item = {}) {
   return `Producto eliminado: ${texto(item.nombre_item)}`;
 }
 
-/** "Gestionado: Guantes, Aceite 68, Cadena y 5 productos más". */
-function detalleProductosEnLote(productos = [], estadoNuevo) {
-  const visibles = productos.slice(0, 6).map((producto) => texto(producto.nombre_item));
-  const restantes = productos.length - visibles.length;
-  const lista = restantes
-    ? `${visibles.join(", ")} y ${contarProductos(restantes)} más`
-    : visibles.join(", ");
-  return `${etiquetaEstadoProducto(estadoNuevo)}: ${lista}`;
-}
-
 /**
  * Detalle de SOLICITUD_ACTUALIZADA / ESTADO_ACTUALIZADO.
  *
@@ -277,6 +268,25 @@ function detalleEstadoAjustado(motivo, estadoAnterior, estadoNuevo) {
   ].join(" | ");
 }
 
+/** Detalle de SOLICITUD_REUTILIZADA. */
+function detalleSolicitudReutilizada({ agregados = 0, omitidos = 0, comentarioAnexado = false } = {}) {
+  return [
+    agregados === 1
+      ? "Se agregó 1 producto nuevo a la solicitud pendiente existente."
+      : agregados
+        ? `Se agregaron ${agregados} productos nuevos a la solicitud pendiente existente.`
+        : null,
+    omitidos === 1
+      ? "Se omitió 1 producto porque ya estaba registrado."
+      : omitidos
+        ? `Se omitieron ${omitidos} productos porque ya estaban registrados.`
+        : null,
+    comentarioAnexado ? "Se anexó el comentario general recibido." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 module.exports = {
   ESTADOS_SOLICITUD,
   ESTADOS_PRODUCTO,
@@ -292,7 +302,7 @@ module.exports = {
   detalleProductoActualizado,
   detalleProductoAgregado,
   detalleProductoEliminado,
-  detalleProductosEnLote,
   detalleSolicitudActualizada,
   detalleEstadoAjustado,
+  detalleSolicitudReutilizada,
 };

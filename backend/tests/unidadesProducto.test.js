@@ -11,7 +11,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { olvidarModulos } = require("./apoyo/olvidarModulos");
+function clearModule(modulePath) {
+  try {
+    delete require.cache[require.resolve(modulePath)];
+  } catch {
+    // No estaba cargado.
+  }
+}
 
 async function escenarioLimpio() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "portal-fmn-unidades-"));
@@ -21,7 +27,20 @@ async function escenarioLimpio() {
   delete process.env.POSTGRES_PRISMA_URL;
   delete process.env.OPERATIONAL_DATABASE_URL;
 
-  olvidarModulos();
+  [
+    "../db/database",
+    "../database/db",
+    "../database/init",
+    "../services/operationalPgStore",
+    "../services/productoAliasService",
+    "../services/solicitudesService",
+    "../services/consumoService",
+    "../services/userStore",
+    "../services/notificacionesService",
+    "../services/notificacionesPgService",
+    "../services/pushService",
+    "../services/solicitudesPgService",
+  ].forEach(clearModule);
 
   const { initDatabase } = require("../database/init");
   const { get } = require("../db/database");

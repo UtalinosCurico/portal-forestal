@@ -79,26 +79,6 @@ router.get(
   })
 );
 
-// Varias a la vez: { ids: [...] }, o sin ids para marcar todo lo que se ve.
-router.put(
-  "/leer",
-  authorize(
-    ROLES.ADMIN,
-    ROLES.SUPERVISOR,
-    ROLES.SECRETARIA,
-    ROLES.JEFE_FAENA,
-    ROLES.MECANICO,
-    ROLES.OPERADOR
-  ),
-  asyncHandler(async (req, res) => {
-    const data = await notificacionesService.markManyAsRead(req.user, {
-      ids: req.body?.ids,
-      empresa: req.query.empresa,
-    });
-    res.json({ status: "ok", data });
-  })
-);
-
 router.put(
   "/:id/leer",
   authorize(

@@ -85,7 +85,7 @@ function roleNeedsEquipo(rol) {
 function validateRole(rol) {
   const normalizedRole = normalizeRole(rol);
   if (!ROLE_LIST.includes(normalizedRole)) {
-    throw new HttpError(400, "Ese rol no existe.");
+    throw new HttpError(400, "Rol invalido");
   }
   return normalizedRole;
 }
@@ -94,7 +94,7 @@ function normalizeEstadoFilter(value) {
   const normalized = String(value || "activos").trim().toLowerCase();
   const allowed = ["activos", "inactivos", "archivados", "todos"];
   if (!allowed.includes(normalized)) {
-    throw new HttpError(400, "Ese filtro no existe.");
+    throw new HttpError(400, "Filtro de estado invalido");
   }
   return normalized;
 }
@@ -118,7 +118,7 @@ function parseEquipoId(value) {
 
   const equipoId = Number(value);
   if (!Number.isInteger(equipoId) || equipoId <= 0) {
-    throw new HttpError(400, "Ese equipo no existe.");
+    throw new HttpError(400, "equipo_id invalido");
   }
 
   return equipoId;
@@ -131,7 +131,7 @@ async function ensureEquipoExists(equipoId) {
 
   const equipo = await get("SELECT id FROM equipos WHERE id = ?", [equipoId]);
   if (!equipo) {
-    throw new HttpError(400, "Ese equipo no existe.");
+    throw new HttpError(400, "equipo_id no existe");
   }
 
   return Number(equipo.id);
@@ -159,12 +159,12 @@ async function hasLegacyPasswordColumn() {
 async function getUsuarioRowByIdSqlite(usuarioId) {
   const numericId = Number(usuarioId);
   if (!Number.isInteger(numericId) || numericId <= 0) {
-    throw new HttpError(400, "Usuario no encontrado.");
+    throw new HttpError(400, "ID de usuario invalido");
   }
 
   const row = await get(`${USER_SELECT} WHERE u.id = ?`, [numericId]);
   if (!row) {
-    throw new HttpError(404, "Usuario no encontrado.");
+    throw new HttpError(404, "Usuario no encontrado");
   }
 
   return row;
@@ -173,12 +173,12 @@ async function getUsuarioRowByIdSqlite(usuarioId) {
 async function fetchUsuarioById(usuarioId) {
   const numericId = Number(usuarioId);
   if (!Number.isInteger(numericId) || numericId <= 0) {
-    throw new HttpError(400, "Usuario no encontrado.");
+    throw new HttpError(400, "ID de usuario invalido");
   }
 
   const user = await findUserById(numericId);
   if (!user) {
-    throw new HttpError(404, "Usuario no encontrado.");
+    throw new HttpError(404, "Usuario no encontrado");
   }
 
   return sanitizeUser(user);
@@ -278,7 +278,7 @@ async function ensureActiveAdminRemains(currentUser, nextRole, nextActive, nextA
 
   const otherAdmins = await countOtherActiveAdmins(currentUser.id);
   if (otherAdmins < 1) {
-    throw new HttpError(400, "Tiene que quedar al menos un administrador activo.");
+    throw new HttpError(400, "No se puede dejar al sistema sin administradores activos");
   }
 }
 
@@ -301,7 +301,7 @@ function assertSupervisorCanEdit(actor, currentUser, payload) {
   }
 
   if (normalizeRole(currentUser.rol) === ROLES.ADMIN) {
-    throw new HttpError(403, "Solo un administrador puede cambiar esta cuenta.");
+    throw new HttpError(403, "Supervisor no puede modificar cuentas ADMIN");
   }
 
   const requestedRole =
@@ -309,13 +309,13 @@ function assertSupervisorCanEdit(actor, currentUser, payload) {
       ? validateRole(payload.rol || payload.role || "")
       : null;
   if (requestedRole === ROLES.ADMIN) {
-    throw new HttpError(403, "Solo un administrador puede nombrar a otro.");
+    throw new HttpError(403, "Supervisor no puede asignar el rol ADMIN");
   }
 
   const forbiddenKeys = ["archivado", "fecha_archivado", "archivado_por"];
   const includesForbiddenChange = forbiddenKeys.some((key) => Object.prototype.hasOwnProperty.call(payload, key));
   if (includesForbiddenChange) {
-    throw new HttpError(403, "Eso no se cambia desde aquí.");
+    throw new HttpError(403, "Supervisor no puede archivar usuarios desde este formulario");
   }
 }
 
@@ -341,15 +341,15 @@ async function createUsuario(payload, actor) {
   const actorRole = getActorRole(actor);
 
   if (!nombre || !email || !password || !rol) {
-    throw new HttpError(400, "Faltan datos: nombre, correo, contraseña o rol.");
+    throw new HttpError(400, "nombre, email, password y rol son obligatorios");
   }
 
   if (!validateEmail(email)) {
-    throw new HttpError(400, "Ese correo no es válido.");
+    throw new HttpError(400, "email invalido");
   }
 
   if (actorRole === ROLES.SUPERVISOR && rol === ROLES.ADMIN) {
-    throw new HttpError(403, "Solo un administrador puede nombrar a otro.");
+    throw new HttpError(403, "Supervisor no puede crear cuentas ADMIN");
   }
 
   const requestedEquipoId = parseEquipoId(payload.equipo_id);
@@ -357,7 +357,7 @@ async function createUsuario(payload, actor) {
 
   if (roleNeedsEquipo(rol)) {
     if (!requestedEquipoId) {
-      throw new HttpError(400, "Elige un equipo: ese rol lo necesita.");
+      throw new HttpError(400, "equipo_id es obligatorio para JEFE_FAENA, MECANICO y OPERADOR");
     }
     resolvedEquipoId = await ensureEquipoExists(requestedEquipoId);
   } else {
@@ -365,7 +365,7 @@ async function createUsuario(payload, actor) {
   }
 
   if (await emailExists(email)) {
-    throw new HttpError(409, "Ya hay un usuario con ese correo.");
+    throw new HttpError(409, "Ya existe un usuario con ese email");
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -430,7 +430,7 @@ async function updateUsuario(actor, usuarioId, payload) {
 
   const current = await fetchUsuarioById(usuarioId);
   if (current.archivado) {
-    throw new HttpError(400, "Una cuenta archivada no se puede cambiar.");
+    throw new HttpError(400, "El usuario archivado no se puede modificar");
   }
 
   assertSupervisorCanEdit(actor, current, payload);
@@ -457,19 +457,19 @@ async function updateUsuario(actor, usuarioId, payload) {
   };
 
   if (!nextValues.nombre) {
-    throw new HttpError(400, "Falta el nombre.");
+    throw new HttpError(400, "nombre no puede estar vacio");
   }
 
   if (!nextValues.email) {
-    throw new HttpError(400, "Falta el correo.");
+    throw new HttpError(400, "email no puede estar vacio");
   }
 
   if (!validateEmail(nextValues.email)) {
-    throw new HttpError(400, "Ese correo no es válido.");
+    throw new HttpError(400, "email invalido");
   }
 
   if (await emailExists(nextValues.email, Number(usuarioId))) {
-    throw new HttpError(409, "Ya hay un usuario con ese correo.");
+    throw new HttpError(409, "Ya existe otro usuario con ese email");
   }
 
   const requestedEquipoId =
@@ -481,7 +481,7 @@ async function updateUsuario(actor, usuarioId, payload) {
 
   if (roleNeedsEquipo(nextValues.rol)) {
     if (!requestedEquipoId) {
-      throw new HttpError(400, "Elige un equipo: ese rol lo necesita.");
+      throw new HttpError(400, "equipo_id es obligatorio para JEFE_FAENA, MECANICO y OPERADOR");
     }
     nextValues.equipo_id = await ensureEquipoExists(requestedEquipoId);
   } else {
@@ -497,7 +497,7 @@ async function updateUsuario(actor, usuarioId, payload) {
       : "";
 
   if (Object.prototype.hasOwnProperty.call(payload, "password") && !password) {
-    throw new HttpError(400, "Falta la contraseña.");
+    throw new HttpError(400, "password no puede estar vacio");
   }
 
   if (isPersistentUserStore()) {
@@ -608,16 +608,16 @@ async function resetUsuarioPassword(actor, usuarioId, password) {
 
   const current = await fetchUsuarioById(usuarioId);
   if (current.archivado) {
-    throw new HttpError(400, "Una cuenta archivada no se puede cambiar.");
+    throw new HttpError(400, "No se puede restablecer la contrasena de un usuario archivado");
   }
 
   if (actorRole === ROLES.SUPERVISOR && normalizeRole(current.rol) === ROLES.ADMIN) {
-    throw new HttpError(403, "Solo un administrador puede cambiar esta contraseña.");
+    throw new HttpError(403, "Supervisor no puede restablecer contrasenas de ADMIN");
   }
 
   const normalizedPassword = String(password || "");
   if (!normalizedPassword.trim()) {
-    throw new HttpError(400, "Falta la contraseña nueva.");
+    throw new HttpError(400, "Debe indicar una nueva contrasena");
   }
 
   const passwordHash = await bcrypt.hash(normalizedPassword, 10);
@@ -653,15 +653,15 @@ async function archiveUsuario(actor, usuarioId) {
 
   const current = await fetchUsuarioById(usuarioId);
   if (current.archivado) {
-    throw new HttpError(400, "Esta cuenta ya está archivada.");
+    throw new HttpError(400, "El usuario ya esta archivado");
   }
 
   if (Number(current.id) === Number(actor.id)) {
-    throw new HttpError(400, "No puedes archivar tu propia cuenta.");
+    throw new HttpError(400, "No puede archivar su propia cuenta");
   }
 
   if (getActorRole(actor) === ROLES.SUPERVISOR && normalizeRole(current.rol) === ROLES.ADMIN) {
-    throw new HttpError(403, "Solo un administrador puede archivar esta cuenta.");
+    throw new HttpError(403, "Supervisor no puede archivar cuentas ADMIN");
   }
 
   await ensureActiveAdminRemains(current, current.rol, false, true);

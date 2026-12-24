@@ -392,7 +392,6 @@ async function migrateSolicitudesSchema() {
 
   await ensureColumn("solicitudes", "equipo_id", "equipo_id INTEGER");
   await ensureColumn("solicitudes", "client_request_id", "client_request_id TEXT");
-  await ensureColumn("solicitudes", "archivado", "archivado INTEGER NOT NULL DEFAULT 0");
   await run(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_solicitudes_client_request_id
     ON solicitudes(client_request_id)
