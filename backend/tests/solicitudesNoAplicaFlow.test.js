@@ -4,7 +4,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { olvidarModulos } = require("./apoyo/olvidarModulos");
+function clearModule(modulePath) {
+  try {
+    delete require.cache[require.resolve(modulePath)];
+  } catch {
+    // Ignorar si no estaba cargado.
+  }
+}
 
 async function setupSqliteScenario() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "portal-fmn-no-aplica-"));
@@ -16,7 +22,18 @@ async function setupSqliteScenario() {
   delete process.env.POSTGRES_PRISMA_URL;
   delete process.env.OPERATIONAL_DATABASE_URL;
 
-  olvidarModulos();
+  [
+    "../db/database",
+    "../database/db",
+    "../database/init",
+    "../services/notificacionesService",
+    "../services/notificacionesPgService",
+    "../services/pushService",
+    "../services/solicitudesPgService",
+    "../services/operationalPgStore",
+    "../services/userStore",
+    "../services/solicitudesService",
+  ].forEach(clearModule);
 
   const { initDatabase } = require("../database/init");
   const { get } = require("../db/database");
@@ -64,6 +81,12 @@ test("NO_APLICA conserva el registro y no se pisa al entregar la solicitud compl
     comentario_gestion: "Ya estaba disponible en faena; no se despacha",
   });
 
+  const pendientesTrasResolver = await solicitudesService.listPendingItems(admin);
+  assert.equal(
+    pendientesTrasResolver.some((item) => Number(item.item_id) === Number(itemResuelto.id)),
+    false
+  );
+
   await solicitudesService.updateSolicitudItem(admin, solicitud.id, itemDespacho.id, {
     estado_item: "ENVIADO",
   });
@@ -103,6 +126,12 @@ test("RESUELTO_FAENA conserva el registro y no se pisa al entregar la solicitud 
     estado_item: "RESUELTO_FAENA",
     comentario_gestion: "Se encontro o resolvio directamente en faena; no se despacha",
   });
+
+  const pendientesTrasResolver = await solicitudesService.listPendingItems(admin);
+  assert.equal(
+    pendientesTrasResolver.some((item) => Number(item.item_id) === Number(itemResuelto.id)),
+    false
+  );
 
   await solicitudesService.updateSolicitudItem(admin, solicitud.id, itemDespacho.id, {
     estado_item: "ENVIADO",

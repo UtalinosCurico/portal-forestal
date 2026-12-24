@@ -11,8 +11,6 @@
 // numero que parece cierto. Con tres meses de historia no se puede hablar de
 // estacionalidad, y decirlo es mas util que inventarla.
 
-const { formatChileDateKey } = require("./dateTime");
-
 const NOMBRE_MESES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
@@ -117,15 +115,15 @@ function calcularEstacionalidad(solicitudes) {
   const mesesDistintos = new Set();
 
   for (const solicitud of solicitudes) {
-    const [ano, mes] = formatChileDateKey(solicitud.created_at).split("-");
-    if (!mes) continue;
+    const fecha = new Date(String(solicitud.created_at || "").replace(" ", "T"));
+    if (Number.isNaN(fecha.getTime())) continue;
 
-    mesesDistintos.add(`${ano}-${mes}`);
+    mesesDistintos.add(`${fecha.getFullYear()}-${fecha.getMonth()}`);
     const unidades = (solicitud.items || []).reduce(
       (acc, item) => acc + (Number(item.cantidad) || 0),
       0
     );
-    unidadesPorMes[Number(mes) - 1] += unidades;
+    unidadesPorMes[fecha.getMonth()] += unidades;
   }
 
   if (mesesDistintos.size < MIN_MESES_ESTACIONALIDAD) {
@@ -278,7 +276,7 @@ function clasificarABC(productos = [], { criterio = "cantidad" } = {}) {
   if (!conValor.length || total <= 0) {
     return {
       disponible: false,
-      mensaje: "Todavía no hay consumo registrado para ordenar los productos.",
+      mensaje: "Todavia no hay consumo registrado para ordenar los productos.",
     };
   }
 

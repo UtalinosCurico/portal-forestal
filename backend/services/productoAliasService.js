@@ -122,7 +122,7 @@ async function setNombrePersonalizado(actor, payload = {}) {
     throw new HttpError(400, "Falta el producto a renombrar");
   }
   if (!nombre) {
-    throw new HttpError(400, "El nombre no puede quedar vacío.");
+    throw new HttpError(400, "El nombre no puede quedar vacio");
   }
 
   const actorId = Number(actor?.id) || null;
@@ -160,7 +160,7 @@ async function setNombrePersonalizado(actor, payload = {}) {
 async function deleteNombrePersonalizado(nombreId) {
   const id = Number(nombreId);
   if (!id) {
-    throw new HttpError(400, "Ese registro no existe.");
+    throw new HttpError(400, "Identificador invalido");
   }
 
   if (isOperationalPgEnabled()) {
@@ -200,19 +200,6 @@ async function buildResolver() {
     directo.set(fila.clave_variante, fila.clave_canonica);
     if (fila.nombre_canonico) {
       nombres.set(fila.clave_canonica, fila.nombre_canonico);
-    }
-  }
-
-  // Lo que se pida con el nombre nuevo sigue siendo el mismo producto: sin esto
-  // un renombre partiria el total en dos.
-  const conNombreNuevo = [
-    ...personalizados.map((fila) => [fila.nombre, fila.clave]),
-    ...aliases.map((fila) => [fila.nombre_canonico, fila.clave_canonica]),
-  ];
-  for (const [nombre, clave] of conNombreNuevo) {
-    const nueva = buildProductoKey(nombre);
-    if (nueva && nueva !== clave && !directo.has(nueva) && resolver(clave) !== nueva) {
-      directo.set(nueva, clave);
     }
   }
 
@@ -331,7 +318,7 @@ async function createAlias(actor, payload = {}) {
 async function deleteAlias(aliasId) {
   const id = Number(aliasId);
   if (!id) {
-    throw new HttpError(400, "Ese registro no existe.");
+    throw new HttpError(400, "Identificador invalido");
   }
 
   if (isOperationalPgEnabled()) {

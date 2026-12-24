@@ -1,10 +1,10 @@
-const { get } = require("../db/database");
-const { consultar, crearParametros, dialecto } = require("../db/consulta");
+const { all, get } = require("../db/database");
 const { isGlobalRole, requireTeamAssigned } = require("../middleware/roles");
 const { SOLICITUD_STATUS } = require("../config/solicitudFlow");
 const { HttpError } = require("../utils/httpError");
 const { addDaysToDateKey, formatChileDateKey, getChileDayBounds } = require("../utils/dateTime");
-const { loadEquiposMap, loadUsersMap } = require("./operationalPgStore");
+const { isOperationalPgEnabled } = require("./operationalPgStore");
+const pgService = require("./dashboardPgService");
 const empresasService = require("./empresasService");
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,7 +36,7 @@ function normalizeFilters(actor, filters = {}) {
   if (isGlobalRole(role) && (filters.equipoId || filters.equipo_id)) {
     const equipoId = Number(filters.equipoId || filters.equipo_id);
     if (!Number.isInteger(equipoId) || equipoId <= 0) {
-      throw new HttpError(400, "Ese equipo no existe.");
+      throw new HttpError(400, "equipoId invalido");
     }
     normalized.equipoId = equipoId;
   }
@@ -48,38 +48,56 @@ function normalizeFilters(actor, filters = {}) {
   return normalized;
 }
 
-/**
- * Que solicitudes entran en el resumen: las del equipo o la empresa de quien
- * mira, y las de las fechas elegidas. Junta sus valores en `p`.
- */
-function condicionesDeResumen(actor, filtros, elegidos, p, { conFechas = true } = {}) {
-  const condiciones = ["1 = 1"];
-  if (!isGlobalRole(getActorRole(actor))) {
-    requireTeamAssigned(actor);
-    condiciones.push(`s.equipo_id = ${p.agregar(Number(actor.equipo_id))}`);
-  }
-  empresasService.pushEmpresaCondition(condiciones, {
-    actor,
-    filters: filtros,
-    alias: "s",
-    push: (valor) => p.agregar(valor),
-  });
-  if (elegidos.equipoId) {
-    condiciones.push(`s.equipo_id = ${p.agregar(elegidos.equipoId)}`);
-  }
-  if (conFechas) {
-    agregarFechas(condiciones, p, elegidos.fechaDesde, elegidos.fechaHasta);
-  }
-  return condiciones.join(" AND ");
-}
+function buildScope(actor, filters = {}, alias = "s", options = {}) {
+  const includeDate = options.includeDate !== false;
+  const dateField = options.dateField || "created_at";
+  const teamField = options.teamField || "equipo_id";
+  const role = getActorRole(actor);
+  const normalized = normalizeFilters(actor, filters);
 
-function agregarFechas(condiciones, p, desde, hasta) {
-  if (desde) {
-    condiciones.push(`s.created_at >= ${p.agregar(getChileDayBounds(desde).startUtcSql)}`);
+  const conditions = [];
+  const params = [];
+
+  if (!isGlobalRole(role)) {
+    requireTeamAssigned(actor);
+    conditions.push(`${alias}.${teamField} = ?`);
+    params.push(actor.equipo_id);
   }
-  if (hasta) {
-    condiciones.push(`s.created_at < ${p.agregar(getChileDayBounds(hasta).endUtcSql)}`);
+
+  // El resumen del dia tampoco mezcla empresas.
+  empresasService.pushEmpresaCondition(conditions, {
+    actor,
+    filters,
+    alias,
+    campo: teamField,
+    push: (value) => {
+      params.push(value);
+      return "?";
+    },
+  });
+
+  if (normalized.equipoId) {
+    conditions.push(`${alias}.${teamField} = ?`);
+    params.push(normalized.equipoId);
   }
+
+  if (includeDate && normalized.fechaDesde) {
+    const bounds = getChileDayBounds(normalized.fechaDesde);
+    conditions.push(`${alias}.${dateField} >= ?`);
+    params.push(bounds.startUtcSql);
+  }
+
+  if (includeDate && normalized.fechaHasta) {
+    const bounds = getChileDayBounds(normalized.fechaHasta);
+    conditions.push(`${alias}.${dateField} < ?`);
+    params.push(bounds.endUtcSql);
+  }
+
+  return {
+    where: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "",
+    params,
+    normalized,
+  };
 }
 
 function getSeriesRange(filters) {
@@ -102,227 +120,439 @@ function getSeriesRange(filters) {
   return { start: addDaysToDateKey(today, -6), end: today };
 }
 
-async function getSolicitudesPorEstado(actor, filtros, elegidos) {
-  const p = crearParametros();
-  const filas = await consultar(
-    `SELECT s.estado, COUNT(*) AS total
-     FROM solicitudes s
-     WHERE ${condicionesDeResumen(actor, filtros, elegidos, p)}
-     GROUP BY s.estado`,
-    p.valores
-  );
-  return new Map(filas.map((fila) => [fila.estado, Number(fila.total)]));
+async function getMetricValue(sql, params = []) {
+  const row = await get(sql, params);
+  return Number(row?.total || 0);
 }
 
-async function getSolicitudesPorEquipo(actor, filtros, elegidos) {
-  const p = crearParametros();
-  const [equipos, filas] = await Promise.all([
-    loadEquiposMap(),
-    consultar(
-      `SELECT s.equipo_id, COUNT(*) AS total
-       FROM solicitudes s
-       WHERE ${condicionesDeResumen(actor, filtros, elegidos, p)}
-       GROUP BY s.equipo_id`,
-      p.valores
-    ),
-  ]);
-  return filas
-    .map((fila) => ({
-      equipo: equipos.get(Number(fila.equipo_id)) || "Sin equipo",
-      total: Number(fila.total),
-    }))
-    .sort((a, b) => a.equipo.localeCompare(b.equipo, "es", { numeric: true }));
-}
+async function getSolicitudesPorEstado(actor, filters) {
+  const scope = buildScope(actor, filters, "s");
 
-async function getSolicitudesSerie(actor, filtros, elegidos) {
-  const { start, end } = getSeriesRange(elegidos);
-  const p = crearParametros();
-  const condiciones = [condicionesDeResumen(actor, filtros, elegidos, p, { conFechas: false })];
-  agregarFechas(condiciones, p, start, end);
-  const filas = await consultar(
-    `SELECT s.created_at FROM solicitudes s WHERE ${condiciones.join(" AND ")}`,
-    p.valores
+  const rows = await all(
+    `
+      SELECT s.estado, COUNT(*) AS total
+      FROM solicitudes s
+      ${scope.where}
+      GROUP BY s.estado
+    `,
+    scope.params
   );
 
-  const porDia = new Map();
-  for (const { created_at: creada } of filas) {
-    const dia = formatChileDateKey(creada);
-    porDia.set(dia, (porDia.get(dia) || 0) + 1);
-  }
-  const serie = [];
-  for (let fecha = start; fecha <= end; fecha = addDaysToDateKey(fecha, 1)) {
-    serie.push({ fecha, total: porDia.get(fecha) || 0 });
-  }
-  return serie;
+  const map = new Map(rows.map((row) => [row.estado, Number(row.total)]));
+
+  return [
+    { estado: "Pendiente", total: map.get(SOLICITUD_STATUS.PENDIENTE) || 0 },
+    { estado: "En gestión", total: map.get(SOLICITUD_STATUS.EN_REVISION) || 0 },
+    { estado: "Despachado", total: map.get(SOLICITUD_STATUS.EN_DESPACHO) || 0 },
+    { estado: "Entregado", total: map.get(SOLICITUD_STATUS.ENTREGADO) || 0 },
+  ];
 }
 
-async function getSolicitudesEnviadas(actor, filtros, elegidos) {
-  const p = crearParametros();
-  const [equipos, filas] = await Promise.all([
-    loadEquiposMap(),
-    consultar(
-      `SELECT s.id, s.equipo_id, s.repuesto, s.cantidad, s.estado, s.created_at,
-              s.dispatched_at, s.received_at
-       FROM solicitudes s
-       WHERE ${condicionesDeResumen(actor, filtros, elegidos, p)}
-       ORDER BY s.id DESC
-       LIMIT 15`,
-      p.valores
-    ),
-  ]);
-  return filas.map(({ equipo_id: equipoId, ...fila }) => ({
-    ...fila,
-    id: Number(fila.id),
-    equipo: equipos.get(Number(equipoId)) || "Sin equipo",
-    cantidad: Number(fila.cantidad),
+async function getSolicitudesPorEquipo(actor, filters) {
+  const scope = buildScope(actor, filters, "s");
+
+  const rows = await all(
+    `
+      SELECT
+        COALESCE(e.nombre_equipo, 'Sin equipo') AS equipo,
+        COUNT(*) AS total
+      FROM solicitudes s
+      LEFT JOIN equipos e ON e.id = s.equipo_id
+      ${scope.where}
+      GROUP BY COALESCE(e.nombre_equipo, 'Sin equipo')
+      ORDER BY equipo ASC
+    `,
+    scope.params
+  );
+
+  return rows.map((row) => ({
+    equipo: row.equipo,
+    total: Number(row.total),
   }));
 }
 
-/** El inventario vive siempre en SQLite. */
-async function getStockCritico() {
-  const fila = await get(
-    "SELECT COUNT(*) AS total FROM inventario WHERE stock_central <= critical_level"
+async function getSolicitudesSerie(actor, filters) {
+  const scope = buildScope(actor, filters, "s", { includeDate: false });
+  const range = getSeriesRange(scope.normalized);
+  const startBounds = getChileDayBounds(range.start);
+  const endBounds = getChileDayBounds(range.end);
+
+  const rows = await all(
+    `
+      SELECT s.created_at
+      FROM solicitudes s
+      ${scope.where ? `${scope.where} AND` : "WHERE"} s.created_at >= ? AND s.created_at < ?
+      ORDER BY s.created_at ASC
+    `,
+    [...scope.params, startBounds.startUtcSql, endBounds.endUtcSql]
   );
-  return Number(fila?.total || 0);
+
+  const map = new Map();
+  rows.forEach((row) => {
+    const key = formatChileDateKey(row.created_at);
+    map.set(key, (map.get(key) || 0) + 1);
+  });
+
+  const result = [];
+  let cursor = range.start;
+  while (cursor <= range.end) {
+    result.push({ fecha: cursor, total: map.get(cursor) || 0 });
+    cursor = addDaysToDateKey(cursor, 1);
+  }
+
+  return result;
 }
 
-// ── Lo que necesita tu accion ──────────────────────────────────────────────
+async function getSolicitudesEnviadas(actor, filters) {
+  const scope = buildScope(actor, filters, "s");
 
-const DIAS_ATRASADO = 3;
+  return all(
+    `
+      SELECT
+        s.id,
+        COALESCE(e.nombre_equipo, 'Sin equipo') AS equipo,
+        s.repuesto,
+        s.cantidad,
+        s.estado,
+        s.created_at,
+        s.dispatched_at,
+        s.received_at
+      FROM solicitudes s
+      LEFT JOIN equipos e ON e.id = s.equipo_id
+      ${scope.where}
+      ORDER BY s.id DESC
+      LIMIT 15
+    `,
+    scope.params
+  );
+}
+
+async function getEnviosTracking(actor, filters) {
+  const scope = buildScope(actor, filters, "es", {
+    dateField: "fecha_envio",
+    teamField: "equipo_destino_id",
+  });
+
+  return all(
+    `
+      SELECT
+        es.id,
+        COALESCE(e.nombre_equipo, 'Sin equipo') AS equipo,
+        i.codigo AS repuesto_codigo,
+        i.nombre AS repuesto,
+        es.cantidad,
+        es.estado_visual,
+        es.fecha_envio,
+        es.comentario
+      FROM envios_stock es
+      INNER JOIN inventario i ON i.id = es.repuesto_id
+      LEFT JOIN equipos e ON e.id = es.equipo_destino_id
+      ${scope.where}
+      ORDER BY es.id DESC
+      LIMIT 50
+    `,
+    scope.params
+  );
+}
+
+async function getStockActualPorRepuesto(actor, filters) {
+  const role = getActorRole(actor);
+  const normalized = normalizeFilters(actor, filters);
+
+  if (!isGlobalRole(role)) {
+    requireTeamAssigned(actor);
+    return all(
+      `
+        SELECT
+          i.nombre AS repuesto,
+          es.stock AS cantidad
+        FROM equipo_stock es
+        INNER JOIN inventario i ON i.id = es.repuesto_id
+        WHERE es.equipo_id = ?
+        ORDER BY i.nombre ASC
+      `,
+      [actor.equipo_id]
+    );
+  }
+
+  if (normalized.equipoId) {
+    return all(
+      `
+        SELECT
+          i.nombre AS repuesto,
+          es.stock AS cantidad
+        FROM equipo_stock es
+        INNER JOIN inventario i ON i.id = es.repuesto_id
+        WHERE es.equipo_id = ?
+        ORDER BY i.nombre ASC
+      `,
+      [normalized.equipoId]
+    );
+  }
+
+  return all(
+    `
+      SELECT
+        i.nombre AS repuesto,
+        i.stock_faena AS cantidad
+      FROM inventario i
+      ORDER BY i.nombre ASC
+    `
+  );
+}
+
+async function getStockCritico(actor) {
+  if (isGlobalRole(getActorRole(actor))) {
+    return getMetricValue(
+      `
+        SELECT COUNT(*) AS total
+        FROM inventario
+        WHERE stock_central <= critical_level
+      `
+    );
+  }
+
+  requireTeamAssigned(actor);
+  return getMetricValue(
+    `
+      SELECT COUNT(*) AS total
+      FROM equipo_stock es
+      WHERE es.equipo_id = ?
+        AND es.stock <= 2
+    `,
+    [actor.equipo_id]
+  );
+}
 
 function mapActionUrgency(days) {
-  if (days > 7) return "alta";
-  if (days >= DIAS_ATRASADO) return "media";
+  const value = Number(days || 0);
+  if (value > 7) return "alta";
+  if (value >= 3) return "media";
   return "normal";
 }
 
-/** Productos sin gestionar de solicitudes abiertas, primero los que llevan mas esperando. */
-async function productosPorGestionar(actor, filtros, { limite, desdeDias = 0 }) {
-  const p = crearParametros();
-  const alcance = condicionesDeResumen(actor, filtros, {}, p);
-  const dias = dialecto.diasDesde(
-    "COALESCE(si.updated_at, si.created_at, s.updated_at, s.created_at)"
-  );
-  return consultar(
-    `SELECT si.id AS item_id, si.solicitud_id, si.nombre_item, si.cantidad, si.unidad_medida,
-            si.codigo_referencia, s.estado, s.equipo_id, s.equipo, s.solicitante_id,
-            ${dias} AS dias_sin_movimiento
-     FROM solicitud_items si
-     INNER JOIN solicitudes s ON s.id = si.solicitud_id
-     WHERE ${alcance}
-       AND si.estado_item = 'POR_GESTIONAR'
-       AND s.estado NOT IN ('ENTREGADO', 'RECHAZADO')
-       AND NOT (${dialecto.esVerdadero("s.archivado")})
-       AND ${dias} >= ${p.agregar(desdeDias)}
-     ORDER BY dias_sin_movimiento DESC, si.id ASC
-     LIMIT ${p.agregar(limite)}`,
-    p.valores
-  );
-}
-
-async function solicitudesPendientes(actor, filtros, limite) {
-  const p = crearParametros();
-  const alcance = condicionesDeResumen(actor, filtros, {}, p);
-  return consultar(
-    `SELECT s.id AS solicitud_id, s.repuesto, s.estado, s.equipo_id, s.equipo, s.solicitante_id,
-            ${dialecto.diasDesde("COALESCE(s.updated_at, s.created_at)")} AS dias_sin_movimiento
-     FROM solicitudes s
-     WHERE ${alcance}
-       AND s.estado = ${p.agregar(SOLICITUD_STATUS.PENDIENTE)}
-       AND NOT (${dialecto.esVerdadero("s.archivado")})
-     ORDER BY dias_sin_movimiento DESC, s.id ASC
-     LIMIT ${p.agregar(limite)}`,
-    p.valores
-  );
-}
-
 async function getMyActions(actor, filters = {}) {
-  const limite = Math.min(30, Math.max(5, Number(filters.limit) || 12));
-  const deOficina = isGlobalRole(getActorRole(actor));
-  const [equipos, usuarios, pendientes, productos] = await Promise.all([
-    loadEquiposMap(),
-    loadUsersMap(),
-    deOficina ? solicitudesPendientes(actor, filters, limite) : [],
-    productosPorGestionar(actor, filters, { limite, desdeDias: deOficina ? DIAS_ATRASADO : 0 }),
-  ]);
+  if (isOperationalPgEnabled()) {
+    return pgService.getMyActions(actor, filters);
+  }
 
-  const accion = (tipo, fila, { titulo, descripcion }) => {
-    const dias = Number(fila.dias_sin_movimiento || 0);
-    const equipo = equipos.get(Number(fila.equipo_id)) || fila.equipo || "Sin equipo";
-    const solicitante = usuarios.get(Number(fila.solicitante_id))?.nombre || null;
-    return {
-      tipo,
-      prioridad: mapActionUrgency(dias),
-      dias_sin_movimiento: dias,
-      solicitud_id: Number(fila.solicitud_id),
-      item_id: fila.item_id ? Number(fila.item_id) : null,
-      titulo,
-      descripcion: descripcion({ equipo, solicitante }),
-      equipo,
-      solicitante,
-      estado: fila.estado,
-      cantidad: fila.cantidad === undefined ? null : Number(fila.cantidad),
-      unidad_medida: fila.unidad_medida || null,
-      codigo_referencia: fila.codigo_referencia || null,
-    };
-  };
+  const role = getActorRole(actor);
+  const limit = Math.min(30, Math.max(5, Number(filters.limit) || 12));
 
-  return [
-    ...pendientes.map((fila) =>
-      accion("SOLICITUD_PENDIENTE", fila, {
-        titulo: fila.repuesto || "Solicitud pendiente",
-        descripcion: ({ solicitante }) => `Revisar solicitud de ${solicitante || "usuario"}`,
-      })
-    ),
-    ...productos.map((fila) =>
-      accion(deOficina ? "ITEM_ATRASADO" : "ITEM_POR_GESTIONAR", fila, {
-        titulo: fila.nombre_item || "Producto por gestionar",
-        descripcion: ({ equipo }) =>
-          deOficina
-            ? `Producto sin gestionar en solicitud #${fila.solicitud_id}`
-            : `Solicitud #${fila.solicitud_id} | ${equipo}`,
-      })
-    ),
-  ]
+  if (!isGlobalRole(role)) {
+    requireTeamAssigned(actor);
+    const rows = await all(
+      `
+        SELECT
+          'ITEM_POR_GESTIONAR' AS tipo,
+          si.id AS item_id,
+          si.solicitud_id,
+          si.nombre_item,
+          si.cantidad,
+          si.unidad_medida,
+          si.codigo_referencia,
+          si.updated_at,
+          s.estado AS solicitud_estado,
+          s.equipo_id,
+          COALESCE(e.nombre_equipo, s.equipo, 'Sin equipo') AS equipo,
+          su.nombre AS solicitante,
+          CAST((julianday('now') - julianday(COALESCE(si.updated_at, si.created_at, s.updated_at, s.created_at))) AS INTEGER) AS dias_sin_movimiento
+        FROM solicitud_items si
+        INNER JOIN solicitudes s ON s.id = si.solicitud_id
+        INNER JOIN usuarios su ON su.id = s.solicitante_id
+        LEFT JOIN equipos e ON e.id = s.equipo_id
+        WHERE si.estado_item = 'POR_GESTIONAR'
+          AND s.estado NOT IN ('ENTREGADO', 'RECHAZADO')
+          AND s.equipo_id = ?
+        ORDER BY dias_sin_movimiento DESC, si.id ASC
+        LIMIT ?
+      `,
+      [actor.equipo_id, limit]
+    );
+
+    return rows.map((row) => {
+      const days = Math.max(0, Number(row.dias_sin_movimiento || 0));
+      return {
+        tipo: row.tipo,
+        prioridad: mapActionUrgency(days),
+        dias_sin_movimiento: days,
+        solicitud_id: Number(row.solicitud_id),
+        item_id: Number(row.item_id),
+        titulo: row.nombre_item || "Producto por gestionar",
+        descripcion: `Solicitud #${row.solicitud_id} | ${row.equipo || "Sin equipo"}`,
+        equipo: row.equipo,
+        solicitante: row.solicitante,
+        estado: row.solicitud_estado,
+        cantidad: Number(row.cantidad || 0),
+        unidad_medida: row.unidad_medida || null,
+        codigo_referencia: row.codigo_referencia || null,
+      };
+    });
+  }
+
+  // "Lo que necesita tu accion hoy" arma sus propias consultas, sin buildScope,
+  // asi que el recorte por empresa hay que agregarlo aqui a mano. Si no, la
+  // secretaria ve en el panel de una empresa las solicitudes de la otra.
+  const empresaConds = [];
+  const empresaParams = [];
+  empresasService.pushEmpresaCondition(empresaConds, {
+    actor,
+    filters,
+    alias: "s",
+    push: (value) => {
+      empresaParams.push(value);
+      return "?";
+    },
+  });
+  const empresaSql = empresaConds.length ? ` AND ${empresaConds.join(" AND ")}` : "";
+
+  const pendingRows = await all(
+    `
+      SELECT
+        'SOLICITUD_PENDIENTE' AS tipo,
+        s.id AS solicitud_id,
+        NULL AS item_id,
+        COALESCE(s.repuesto, 'Solicitud pendiente') AS titulo,
+        s.estado,
+        s.equipo_id,
+        COALESCE(e.nombre_equipo, s.equipo, 'Sin equipo') AS equipo,
+        su.nombre AS solicitante,
+        CAST((julianday('now') - julianday(COALESCE(s.updated_at, s.created_at))) AS INTEGER) AS dias_sin_movimiento
+      FROM solicitudes s
+      INNER JOIN usuarios su ON su.id = s.solicitante_id
+      LEFT JOIN equipos e ON e.id = s.equipo_id
+      WHERE s.estado = ?${empresaSql}
+      ORDER BY dias_sin_movimiento DESC, s.id ASC
+      LIMIT ?
+    `,
+    [SOLICITUD_STATUS.PENDIENTE, ...empresaParams, limit]
+  );
+
+  const staleRows = await all(
+    `
+      SELECT
+        'ITEM_ATRASADO' AS tipo,
+        si.solicitud_id,
+        si.id AS item_id,
+        si.nombre_item AS titulo,
+        s.estado,
+        s.equipo_id,
+        COALESCE(e.nombre_equipo, s.equipo, 'Sin equipo') AS equipo,
+        su.nombre AS solicitante,
+        si.cantidad,
+        si.unidad_medida,
+        si.codigo_referencia,
+        CAST((julianday('now') - julianday(COALESCE(si.updated_at, si.created_at, s.updated_at, s.created_at))) AS INTEGER) AS dias_sin_movimiento
+      FROM solicitud_items si
+      INNER JOIN solicitudes s ON s.id = si.solicitud_id
+      INNER JOIN usuarios su ON su.id = s.solicitante_id
+      LEFT JOIN equipos e ON e.id = s.equipo_id
+      WHERE si.estado_item = 'POR_GESTIONAR'
+        AND s.estado NOT IN ('ENTREGADO', 'RECHAZADO')
+        AND CAST((julianday('now') - julianday(COALESCE(si.updated_at, si.created_at, s.updated_at, s.created_at))) AS INTEGER) >= 3${empresaSql}
+      ORDER BY dias_sin_movimiento DESC, si.id ASC
+      LIMIT ?
+    `,
+    [...empresaParams, limit]
+  );
+
+  return [...pendingRows, ...staleRows]
+    .map((row) => {
+      const days = Math.max(0, Number(row.dias_sin_movimiento || 0));
+      return {
+        tipo: row.tipo,
+        prioridad: mapActionUrgency(days),
+        dias_sin_movimiento: days,
+        solicitud_id: Number(row.solicitud_id),
+        item_id: row.item_id ? Number(row.item_id) : null,
+        titulo: row.titulo || "Acción pendiente",
+        descripcion:
+          row.tipo === "SOLICITUD_PENDIENTE"
+            ? `Revisar solicitud de ${row.solicitante || "usuario"}`
+            : `Producto sin gestionar en solicitud #${row.solicitud_id}`,
+        equipo: row.equipo,
+        solicitante: row.solicitante,
+        estado: row.estado,
+        cantidad: row.cantidad === undefined || row.cantidad === null ? null : Number(row.cantidad),
+        unidad_medida: row.unidad_medida || null,
+        codigo_referencia: row.codigo_referencia || null,
+      };
+    })
     .sort((a, b) => b.dias_sin_movimiento - a.dias_sin_movimiento)
-    .slice(0, limite);
+    .slice(0, limit);
 }
 
 async function getDashboardData(actor, filters = {}) {
-  const elegidos = normalizeFilters(actor, filters);
-  const [porEstado, porEquipo, serie, ultimas, stockCritico] = await Promise.all([
-    getSolicitudesPorEstado(actor, filters, elegidos),
-    getSolicitudesPorEquipo(actor, filters, elegidos),
-    getSolicitudesSerie(actor, filters, elegidos),
-    getSolicitudesEnviadas(actor, filters, elegidos),
-    isGlobalRole(getActorRole(actor)) ? getStockCritico() : null,
+  if (isOperationalPgEnabled()) {
+    return pgService.getDashboardData(actor, filters);
+  }
+
+  const role = getActorRole(actor);
+  const includeStock = isGlobalRole(role);
+  const scope = buildScope(actor, filters, "s");
+  const scopeAnd = scope.where ? scope.where.replace("WHERE", "AND") : "";
+
+  const [
+    solicitudesPendientes,
+    despachosPendientes,
+    solicitudesPorEstado,
+    solicitudesPorEquipo,
+    solicitudesSerie,
+    solicitudesEnviadas,
+    stockCritico,
+  ] = await Promise.all([
+    getMetricValue(
+      `
+        SELECT COUNT(*) AS total
+        FROM solicitudes s
+        WHERE s.estado IN (?, ?)
+        ${scopeAnd}
+      `,
+      [SOLICITUD_STATUS.PENDIENTE, SOLICITUD_STATUS.EN_REVISION, ...scope.params]
+    ),
+    getMetricValue(
+      `
+        SELECT COUNT(*) AS total
+        FROM solicitudes s
+        WHERE s.estado = ?
+        ${scopeAnd}
+      `,
+      [SOLICITUD_STATUS.EN_DESPACHO, ...scope.params]
+    ),
+    getSolicitudesPorEstado(actor, filters),
+    getSolicitudesPorEquipo(actor, filters),
+    getSolicitudesSerie(actor, filters),
+    getSolicitudesEnviadas(actor, filters),
+    includeStock ? getStockCritico(actor) : Promise.resolve(null),
   ]);
-  const total = (estado) => porEstado.get(estado) || 0;
-  const { PENDIENTE, EN_REVISION, EN_DESPACHO, ENTREGADO } = SOLICITUD_STATUS;
 
   return {
-    filtros: elegidos,
+    filtros: scope.normalized,
     metricas: {
-      solicitudes_pendientes: total(PENDIENTE) + total(EN_REVISION),
-      despachos_pendientes: total(EN_DESPACHO),
+      solicitudes_pendientes: solicitudesPendientes,
+      despachos_pendientes: despachosPendientes,
       stock_critico: stockCritico,
     },
-    solicitudes_por_estado: [
-      { estado: "Pendiente", total: total(PENDIENTE) },
-      { estado: "En gestión", total: total(EN_REVISION) },
-      { estado: "Despachado", total: total(EN_DESPACHO) },
-      { estado: "Entregado", total: total(ENTREGADO) },
-    ],
-    solicitudes_por_equipo: porEquipo,
-    solicitudes_ultimos_7_dias: serie,
-    solicitudes_enviadas: ultimas,
+    solicitudes_por_estado: solicitudesPorEstado,
+    solicitudes_por_equipo: solicitudesPorEquipo,
+    solicitudes_ultimos_7_dias: solicitudesSerie,
+    solicitudes_enviadas: solicitudesEnviadas,
     envios_tracking: [],
     stock_actual_repuestos: [],
   };
 }
 
 async function getDashboardMetrics(actor, filters = {}) {
-  return (await getDashboardData(actor, filters)).metricas;
+  if (isOperationalPgEnabled()) {
+    return pgService.getDashboardMetrics(actor, filters);
+  }
+
+  const dashboardData = await getDashboardData(actor, filters);
+  return dashboardData.metricas;
 }
 
-module.exports = { getDashboardData, getDashboardMetrics, getMyActions };
+module.exports = {
+  getDashboardData,
+  getDashboardMetrics,
+  getMyActions,
+};

@@ -96,7 +96,7 @@ async function getEquipoStockByEquipoId(actor, equipoId) {
   const role = getActorRole(actor);
   const teamId = Number(equipoId);
   if (!Number.isInteger(teamId) || teamId <= 0) {
-    throw new HttpError(400, "Ese equipo no existe.");
+    throw new HttpError(400, "equipoId invalido");
   }
 
   if (!isGlobalRole(role)) {
@@ -209,7 +209,7 @@ async function updateEquipo(equipoId, payload) {
       ? normalizeEmpresa(current.empresa) || DEFAULT_EMPRESA
       : normalizeEmpresa(payload.empresa);
   if (!empresa) {
-    throw new HttpError(400, "Esa empresa no existe.");
+    throw new HttpError(400, "empresa invalida");
   }
 
   await run("UPDATE equipos SET nombre_equipo = ?, empresa = ? WHERE id = ?", [

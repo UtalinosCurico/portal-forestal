@@ -4,7 +4,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { olvidarModulos } = require("./apoyo/olvidarModulos");
+function clearModule(modulePath) {
+  try {
+    delete require.cache[require.resolve(modulePath)];
+  } catch {
+    // Ignorar si no estaba cargado.
+  }
+}
 
 test("createSolicitud y createSolicitudItem reutilizan la misma operacion cuando llega duplicada", async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "portal-fmn-idempotency-"));
@@ -16,7 +22,16 @@ test("createSolicitud y createSolicitudItem reutilizan la misma operacion cuando
   delete process.env.POSTGRES_PRISMA_URL;
   delete process.env.OPERATIONAL_DATABASE_URL;
 
-  olvidarModulos();
+  [
+    "../db/database",
+    "../database/db",
+    "../database/init",
+    "../services/notificacionesService",
+    "../services/solicitudesPgService",
+    "../services/operationalPgStore",
+    "../services/userStore",
+    "../services/solicitudesService",
+  ].forEach(clearModule);
 
   const { initDatabase } = require("../database/init");
   const { get } = require("../db/database");

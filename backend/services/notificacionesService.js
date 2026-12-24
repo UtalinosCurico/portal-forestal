@@ -1,9 +1,10 @@
 const EventEmitter = require("events");
-const { consultar, crearParametros, dialecto } = require("../db/consulta");
+const { all, get, run } = require("../db/database");
 const { isGlobalRole, requireTeamAssigned } = require("../middleware/roles");
 const { HttpError } = require("../utils/httpError");
 const { ROLES } = require("../config/appRoles");
-const { loadEquiposMap } = require("./operationalPgStore");
+const { isOperationalPgEnabled } = require("./operationalPgStore");
+const pgService = require("./notificacionesPgService");
 const pushService = require("./pushService");
 const empresasService = require("./empresasService");
 const { etiquetaEstadoProducto, etiquetaEstadoSolicitud } = require("../utils/textosSolicitud");
@@ -11,24 +12,34 @@ const { etiquetaEstadoProducto, etiquetaEstadoSolicitud } = require("../utils/te
 const notificationBus = new EventEmitter();
 notificationBus.setMaxListeners(100);
 
-// En Vercel la funcion se congela apenas responde: el aviso al telefono que no
-// alcanzo a salir no sale nunca. Por eso se espera, pero sin que un proveedor
-// lento deje a la persona mirando la pantalla.
-const ESPERA_PUSH_MS = 2500;
+function emitNotifications(notifications) {
+  const safeNotifications = Array.isArray(notifications)
+    ? notifications.filter(Boolean)
+    : notifications
+      ? [notifications]
+      : [];
 
-async function dispatchPushNotifications(notifications) {
-  let reloj;
-  const tope = new Promise((resolver) => {
-    reloj = setTimeout(resolver, ESPERA_PUSH_MS);
-  });
-  const envios = Promise.allSettled(
-    [notifications]
-      .flat()
-      .filter(Boolean)
-      .map((notification) => pushService.sendPushForNotification(notification))
-  );
-  await Promise.race([envios, tope]);
-  clearTimeout(reloj);
+  for (const notification of safeNotifications) {
+    notificationBus.emit("notification", notification);
+  }
+
+  return safeNotifications.at(-1) || null;
+}
+
+function dispatchPushNotifications(notifications) {
+  const safeNotifications = Array.isArray(notifications)
+    ? notifications.filter(Boolean)
+    : notifications
+      ? [notifications]
+      : [];
+
+  if (!safeNotifications.length) {
+    return;
+  }
+
+  Promise.allSettled(
+    safeNotifications.map((notification) => pushService.sendPushForNotification(notification))
+  ).catch(() => {});
 }
 
 function getActorRole(actor) {
@@ -133,25 +144,6 @@ async function insertNotificationsForRoles(basePayload, roles = []) {
   return notifications.filter(Boolean);
 }
 
-const COLUMNAS = `id, tipo, titulo, mensaje, rol_destino, usuario_destino_id, equipo_id,
-  referencia_id, leida, created_at, read_at`;
-
-const idONulo = (valor) => (valor === null || valor === undefined ? null : Number(valor));
-
-/** Los equipos viven en otra base que los avisos, asi que el nombre se pone aca. */
-async function conEquipo(filas) {
-  const equipos = await loadEquiposMap();
-  return filas.map((fila) => ({
-    ...fila,
-    id: Number(fila.id),
-    usuario_destino_id: idONulo(fila.usuario_destino_id),
-    equipo_id: idONulo(fila.equipo_id),
-    nombre_equipo: equipos.get(Number(fila.equipo_id)) || null,
-    referencia_id: idONulo(fila.referencia_id),
-    leida: Boolean(fila.leida),
-  }));
-}
-
 async function insertNotification({
   tipo,
   titulo,
@@ -161,14 +153,43 @@ async function insertNotification({
   equipoId = null,
   referenciaId = null,
 }) {
-  const filas = await consultar(
-    `INSERT INTO notificaciones
-       (tipo, titulo, mensaje, rol_destino, usuario_destino_id, equipo_id, referencia_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING ${COLUMNAS}`,
+  const result = await run(
+    `
+      INSERT INTO notificaciones (
+        tipo,
+        titulo,
+        mensaje,
+        rol_destino,
+        usuario_destino_id,
+        equipo_id,
+        referencia_id
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
     [tipo, titulo, mensaje, rolDestino, usuarioDestinoId, equipoId, referenciaId]
   );
-  const [notification] = await conEquipo(filas);
+
+  const notification = await get(
+    `
+      SELECT
+        n.id,
+        n.tipo,
+        n.titulo,
+        n.mensaje,
+        n.rol_destino,
+        n.usuario_destino_id,
+        n.equipo_id,
+        e.nombre_equipo,
+        n.referencia_id,
+        n.leida,
+        n.created_at,
+        n.read_at
+      FROM notificaciones n
+      LEFT JOIN equipos e ON e.id = n.equipo_id
+      WHERE n.id = ?
+    `,
+    [result.lastID]
+  );
 
   if (notification) {
     notificationBus.emit("notification", notification);
@@ -177,29 +198,39 @@ async function insertNotification({
   return notification;
 }
 
-/** Las condiciones de los avisos que ve una persona. Junta sus valores en `p`. */
-function condicionesDeVisibilidad(actor, p, filters = {}) {
+function buildVisibilityScope(actor, alias = "n", filters = {}) {
   const role = getActorRole(actor);
-  const condiciones = [
-    `(n.rol_destino = ${p.agregar(role)} OR n.usuario_destino_id = ${p.agregar(Number(actor.id))}
-      OR (n.rol_destino IS NULL AND n.usuario_destino_id IS NULL))`,
-  ];
+  const conditions = [];
+  const params = [];
+
+  conditions.push(
+    `(${alias}.rol_destino = ? OR ${alias}.usuario_destino_id = ? OR (${alias}.rol_destino IS NULL AND ${alias}.usuario_destino_id IS NULL))`
+  );
+  params.push(role, actor.id);
 
   if (!isGlobalRole(role)) {
     requireTeamAssigned(actor);
-    condiciones.push(`(n.equipo_id IS NULL OR n.equipo_id = ${p.agregar(Number(actor.equipo_id))})`);
+    conditions.push(`(${alias}.equipo_id IS NULL OR ${alias}.equipo_id = ?)`);
+    params.push(actor.equipo_id);
   }
 
   // Los avisos sin equipo (novedades del portal, por ejemplo) valen para las
   // dos empresas; los que si tienen equipo se quedan en la suya.
-  empresasService.pushEmpresaCondition(condiciones, {
+  empresasService.pushEmpresaCondition(conditions, {
     actor,
     filters,
-    alias: "n",
+    alias,
     incluirSinEquipo: true,
-    push: (valor) => p.agregar(valor),
+    push: (value) => {
+      params.push(value);
+      return "?";
+    },
   });
-  return condiciones;
+
+  return {
+    where: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "",
+    params,
+  };
 }
 
 function canActorReceiveNotification(actor, notification, filters = {}) {
@@ -247,67 +278,98 @@ function subscribeToNotifications(actor, listener, filters = {}) {
 }
 
 async function listNotificaciones(actor, filters = {}) {
-  const p = crearParametros();
-  const condiciones = condicionesDeVisibilidad(actor, p, filters);
-  if (toBooleanFlag(filters.soloNoLeidas || filters.unreadOnly)) {
-    condiciones.push(`n.leida = ${p.agregar(false)}`);
+  if (isOperationalPgEnabled()) {
+    return pgService.listNotificaciones(actor, filters);
   }
-  const filas = await consultar(
-    `SELECT ${COLUMNAS}
-     FROM notificaciones n
-     WHERE ${condiciones.join(" AND ")}
-     ORDER BY n.id DESC
-     LIMIT ${p.agregar(normalizeLimit(filters.limit, 30))}`,
-    p.valores
+
+  const scope = buildVisibilityScope(actor, "n", filters);
+  const soloNoLeidas = toBooleanFlag(filters.soloNoLeidas || filters.unreadOnly);
+  const limit = normalizeLimit(filters.limit, 30);
+
+  const where = soloNoLeidas
+    ? `${scope.where ? `${scope.where} AND` : "WHERE"} n.leida = 0`
+    : scope.where;
+
+  return all(
+    `
+      SELECT
+        n.id,
+        n.tipo,
+        n.titulo,
+        n.mensaje,
+        n.rol_destino,
+        n.usuario_destino_id,
+        n.equipo_id,
+        e.nombre_equipo,
+        n.referencia_id,
+        n.leida,
+        n.created_at,
+        n.read_at
+      FROM notificaciones n
+      LEFT JOIN equipos e ON e.id = n.equipo_id
+      ${where}
+      ORDER BY n.id DESC
+      LIMIT ?
+    `,
+    [...scope.params, limit]
   );
-  return conEquipo(filas);
 }
 
 async function markAsRead(actor, notificationId) {
-  const id = Number(notificationId);
-  const p = crearParametros();
-  const condiciones = condicionesDeVisibilidad(actor, p);
-  const [aviso] = await consultar(
-    `SELECT n.leida FROM notificaciones n
-     WHERE ${condiciones.join(" AND ")} AND n.id = ${p.agregar(id)}`,
-    p.valores
+  if (isOperationalPgEnabled()) {
+    return pgService.markAsRead(actor, notificationId);
+  }
+
+  const scope = buildVisibilityScope(actor, "n");
+  const notification = await get(
+    `
+      SELECT n.id, n.leida
+      FROM notificaciones n
+      ${scope.where ? `${scope.where} AND` : "WHERE"} n.id = ?
+    `,
+    [...scope.params, notificationId]
   );
-  if (!aviso) {
+
+  if (!notification) {
     throw new HttpError(404, "Notificación no encontrada");
   }
-  if (!aviso.leida) {
-    await consultar(
-      "UPDATE notificaciones SET leida = $1, read_at = CURRENT_TIMESTAMP WHERE id = $2",
-      [true, id]
-    );
-  }
-  return { id, leida: true };
-}
 
-/**
- * Marca varias como leidas de una vez: las indicadas en `ids`, o todas las que
- * ve quien pregunta. Antes el portal mandaba una peticion por cada aviso.
- */
-async function markManyAsRead(actor, { ids = null, empresa = null } = {}) {
-  const pedidas = Array.isArray(ids) ? new Set(ids.map(Number)) : null;
-  const pendientes = await listNotificaciones(actor, { soloNoLeidas: 1, limit: 100, empresa });
-  const elegidas = pendientes
-    .map((notificacion) => Number(notificacion.id))
-    .filter((id) => !pedidas || pedidas.has(id));
-
-  if (elegidas.length) {
-    const p = crearParametros();
-    await consultar(
-      `UPDATE notificaciones
-       SET leida = ${p.agregar(true)}, read_at = CURRENT_TIMESTAMP
-       WHERE id IN (${p.lista(elegidas)})`,
-      p.valores
-    );
+  if (Number(notification.leida) === 1) {
+    return {
+      id: notificationId,
+      leida: true,
+    };
   }
-  return { leidas: elegidas.length };
+
+  await run(
+    `
+      UPDATE notificaciones
+      SET leida = 1, read_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `,
+    [notificationId]
+  );
+
+  return {
+    id: notificationId,
+    leida: true,
+  };
 }
 
 async function createSolicitudNotification({ solicitudId, equipoId, equipoNombre, repuesto, cantidad }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createSolicitudNotification({
+      solicitudId,
+      equipoId,
+      equipoNombre,
+      repuesto,
+      cantidad,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   const notifications = await insertNotificationsForRoles(
     {
       tipo: "SOLICITUD_NUEVA",
@@ -319,7 +381,7 @@ async function createSolicitudNotification({ solicitudId, equipoId, equipoNombre
     MANAGEMENT_NOTIFICATION_ROLES
   );
 
-  await dispatchPushNotifications(notifications);
+  dispatchPushNotifications(notifications);
   return notifications.at(-1) || null;
 }
 
@@ -332,6 +394,21 @@ async function createPedidoInusualNotification({
   valorTipico,
   vecesLoTipico,
 }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createPedidoInusualNotification({
+      solicitudId,
+      equipoId,
+      equipoNombre,
+      nombreItem,
+      cantidad,
+      valorTipico,
+      vecesLoTipico,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   const notifications = await insertNotificationsForRoles(
     {
       tipo: "SOLICITUD_PEDIDO_INUSUAL",
@@ -347,7 +424,7 @@ async function createPedidoInusualNotification({
     MANAGEMENT_NOTIFICATION_ROLES
   );
 
-  await dispatchPushNotifications(notifications);
+  dispatchPushNotifications(notifications);
   return notifications.at(-1) || null;
 }
 
@@ -360,6 +437,21 @@ async function createSolicitudStatusNotification({
   solicitanteId,
   audience = "requester",
 }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createSolicitudStatusNotification({
+      solicitudId,
+      equipoId,
+      equipoNombre,
+      repuesto,
+      estado,
+      solicitanteId,
+      audience,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   const baseNotification = {
     tipo: "SOLICITUD_ESTADO",
     titulo: buildSolicitudStatusTitle({ estado, audience }),
@@ -387,7 +479,7 @@ async function createSolicitudStatusNotification({
     ].filter(Boolean);
   }
 
-  await dispatchPushNotifications(notifications);
+  dispatchPushNotifications(notifications);
   return notifications.at(-1) || null;
 }
 
@@ -399,6 +491,20 @@ async function createEnvioNotification({
   cantidad,
   estadoVisual,
 }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createEnvioNotification({
+      envioId,
+      equipoId,
+      equipoNombre,
+      repuesto,
+      cantidad,
+      estadoVisual,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   if (!equipoId) {
     return;
   }
@@ -418,7 +524,7 @@ async function createEnvioNotification({
     equipoId,
     referenciaId: envioId || null,
   });
-  await dispatchPushNotifications(envioNotification);
+  dispatchPushNotifications(envioNotification);
 }
 
 async function createSolicitudMessageNotification({
@@ -429,6 +535,20 @@ async function createSolicitudMessageNotification({
   destinatarioRol = null,
   mensaje,
 }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createSolicitudMessageNotification({
+      solicitudId,
+      equipoId,
+      remitenteNombre,
+      destinatarioId,
+      destinatarioRol,
+      mensaje,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   const preview = String(mensaje || "").trim();
   const body = preview
     ? `${remitenteNombre || "Nuevo mensaje"}: ${preview.slice(0, 140)}`
@@ -443,7 +563,7 @@ async function createSolicitudMessageNotification({
     equipoId: equipoId || null,
     referenciaId: solicitudId || null,
   });
-  await dispatchPushNotifications(messageNotification);
+  dispatchPushNotifications(messageNotification);
 }
 
 async function createSolicitudItemNotification({
@@ -454,20 +574,36 @@ async function createSolicitudItemNotification({
   accion,
   estadoItem = null,
 }) {
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createSolicitudItemNotification({
+      solicitudId,
+      equipoId,
+      equipoNombre,
+      itemNombre,
+      accion,
+      estadoItem,
+    });
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
   const notifications = [];
 
   for (const role of MANAGEMENT_NOTIFICATION_ROLES) {
-    const [existente] = await consultar(
-      `SELECT id, agrupadas
-       FROM notificaciones
-       WHERE tipo = 'SOLICITUD_ITEM'
-         AND leida = $1
-         AND referencia_id = $2
-         AND rol_destino = $3
-         AND ${dialecto.haceMenosDe("created_at", VENTANA_AGRUPACION_ITEMS_MINUTOS)}
-       ORDER BY id DESC
-       LIMIT 1`,
-      [false, solicitudId || null, role]
+    const existente = await get(
+      `
+        SELECT id, agrupadas
+        FROM notificaciones
+        WHERE tipo = 'SOLICITUD_ITEM'
+          AND leida = 0
+          AND referencia_id = ?
+          AND rol_destino = ?
+          AND created_at >= datetime('now', ?)
+        ORDER BY id DESC
+        LIMIT 1
+      `,
+      [solicitudId || null, role, `-${VENTANA_AGRUPACION_ITEMS_MINUTOS} minutes`]
     );
 
     // Ya hay un aviso sin leer de esta misma solicitud: se actualiza en vez de
@@ -475,7 +611,7 @@ async function createSolicitudItemNotification({
     // llegaran todas de una.
     if (existente) {
       const cantidadCambios = Number(existente.agrupadas || 1) + 1;
-      await consultar("UPDATE notificaciones SET mensaje = $1, agrupadas = $2 WHERE id = $3", [
+      await run("UPDATE notificaciones SET mensaje = ?, agrupadas = ? WHERE id = ?", [
         buildSolicitudItemGroupedMessage({ equipoNombre, cantidadCambios }),
         cantidadCambios,
         existente.id,
@@ -497,7 +633,8 @@ async function createSolicitudItemNotification({
     }
   }
 
-  await dispatchPushNotifications(notifications);
+  // insertNotification ya emite cada una al bus; no se reemite aca.
+  dispatchPushNotifications(notifications);
   return notifications.at(-1) || null;
 }
 
@@ -510,14 +647,30 @@ async function createSolicitudItemNotification({
  * tenia la impresion de que su mensaje no llegaba a ninguna parte.
  */
 async function createFeedbackNotification({ tipo, titulo, autorNombre }) {
-  return avisarAOficina({
+  const esError = String(tipo) === "error";
+  const payload = {
     tipo: "FEEDBACK_NUEVO",
-    titulo: String(tipo) === "error" ? "Reportaron un problema" : "Nueva idea para el portal",
+    titulo: esError ? "Reportaron un problema" : "Nueva idea para el portal",
     mensaje: `${autorNombre || "Alguien"}: ${titulo}`,
     equipoId: null,
     referenciaId: null,
-  });
+  };
+
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createFeedbackNotification(payload);
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
+
+  const notifications = await insertNotificationsForRoles(
+    payload,
+    MANAGEMENT_NOTIFICATION_ROLES
+  );
+  dispatchPushNotifications(notifications);
+  return notifications.at(-1) || null;
 }
+
 
 /**
  * Aviso de que a alguien se le rompio algo en el navegador.
@@ -526,50 +679,29 @@ async function createFeedbackNotification({ tipo, titulo, autorNombre }) {
  * push a quien tenga el aviso activado.
  */
 async function createFalloClienteNotification({ texto, vista, quien }) {
-  return avisarAOficina({
+  const payload = {
     tipo: "FALLO_CLIENTE",
     titulo: "Algo fallo en el portal",
     mensaje: `${quien || "Un usuario"}${vista ? ` en ${vista}` : ""}: ${texto}`,
     equipoId: null,
     referenciaId: null,
-  });
-}
+  };
 
-/** Recordatorio de una solicitud con productos que nadie ha tomado. */
-async function createSolicitudDetenidaNotification({
-  solicitudId,
-  equipoId,
-  equipoNombre,
-  productos,
-  dias,
-}) {
-  const [primero, ...otros] = productos;
-  return avisarAOficina({
-    tipo: "SOLICITUD_DETENIDA",
-    titulo: "Solicitud detenida",
-    mensaje: [
-      equipoNombre && `Equipo: ${equipoNombre}`,
-      `Repuesto: ${primero}${otros.length ? ` y ${otros.length} más` : ""}`,
-      `Lleva ${dias} días sin movimiento`,
-    ]
-      .filter(Boolean)
-      .join(" | "),
-    equipoId,
-    referenciaId: solicitudId,
-  });
-}
+  if (isOperationalPgEnabled()) {
+    const notifications = await pgService.createFalloClienteNotification(payload);
+    const latest = emitNotifications(notifications);
+    dispatchPushNotifications(notifications);
+    return latest;
+  }
 
-/** Crea el aviso para administracion y supervision, y lo manda a sus equipos. */
-async function avisarAOficina(payload) {
   const notifications = await insertNotificationsForRoles(payload, MANAGEMENT_NOTIFICATION_ROLES);
-  await dispatchPushNotifications(notifications);
+  dispatchPushNotifications(notifications);
   return notifications.at(-1) || null;
 }
 
 module.exports = {
   listNotificaciones,
   markAsRead,
-  markManyAsRead,
   canActorReceiveNotification,
   subscribeToNotifications,
   createSolicitudNotification,
@@ -580,5 +712,4 @@ module.exports = {
   createPedidoInusualNotification,
   createFeedbackNotification,
   createFalloClienteNotification,
-  createSolicitudDetenidaNotification,
 };

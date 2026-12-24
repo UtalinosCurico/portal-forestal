@@ -1,124 +1,404 @@
-<!doctype html>
-<!-- La estructura fija del portal. Lo demas lo arma js/nucleo/arranque.js.
-
-     __APP_VER__ lo reemplaza el servidor por la version publicada. Va dentro de
-     la direccion (/v/<version>/...) para que cada version tenga sus propios
-     archivos: se guardan en el equipo para siempre y nunca se mezclan los de una
-     version con los de otra. -->
-<html lang="es" data-app-version="__APP_VER__" data-sesion="abriendo">
+﻿<!doctype html>
+<html lang="es" data-app-version="__APP_VER__">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Portal de Solicitudes</title>
-    <meta name="theme-color" content="#26353f" />
-    <meta name="robots" content="noindex" />
-    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#123126" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Solicitudes" />
-    <link rel="icon" type="image/png" href="/v/__APP_VER__/assets/portal-icon-192.png" />
-    <link rel="apple-touch-icon" href="/v/__APP_VER__/assets/portal-icon-180.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preload" href="/v/__APP_VER__/assets/fuentes/manrope.woff2" as="font" type="font/woff2" crossorigin />
-
-    <link rel="stylesheet" href="/v/__APP_VER__/css/base.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/piezas.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/marco.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/solicitudes.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/inicio.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/reportes.css" />
-    <link rel="stylesheet" href="/v/__APP_VER__/css/otras.css" />
-
-    <!-- Se piden todos juntos. Sin esta lista el navegador los descubre de a
-         uno, siguiendo los import, y con mala señal cada vuelta se nota.
-         salubridadCodigo.test.js revisa que no falte ninguno. -->
-    <!-- modulos -->
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/coincidencias.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/dialogo.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/dispositivo.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/dom.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/estados.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/fechas.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/graficos.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/humanizar.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/iconos.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/menu.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/predictivo.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/texto.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/unidades.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/compartido/ventanas.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/acceso.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/api.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/avisos.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/buscador.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/cola.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/conexion.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/empresa.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/estado.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/eventos.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/fallos.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/instalacion.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/marco.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/mensajes.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/navegacion.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/pulso.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/push.js" />
-    <link rel="modulepreload" href="/v/__APP_VER__/js/nucleo/sesion.js" />
-    <!-- /modulos -->
-    <script type="module" src="/v/__APP_VER__/js/nucleo/arranque.js"></script>
+    <title>Portal de Solicitudes</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="icon" type="image/png" href="/assets/portal-icon-192.png" />
+    <link rel="apple-touch-icon" href="/assets/portal-icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest?v=__APP_VER__" />
+    <link rel="stylesheet" href="/style.css?v=__APP_VER__" />
+    <!-- Tema "Faena Clara": capa visual sobre style.css. Para volver al aspecto
+         anterior basta con quitar estas tres lineas. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="/tema.css?v=__APP_VER__" />
   </head>
-
   <body>
-    <div class="arranque" role="status">
-      <img src="/v/__APP_VER__/assets/portal-logo.svg" width="64" height="64" alt="" />
-      <p id="arranque-texto">Abriendo el portal…</p>
-      <a href="/web">Está demorando. Volver a intentar</a>
-    </div>
-
-    <main class="acceso" id="acceso">
-      <form class="acceso-caja" id="acceso-form">
-        <img src="/v/__APP_VER__/assets/portal-logo.svg" width="60" height="60" alt="" />
-        <h1>Portal de Solicitudes</h1>
-        <p id="acceso-aviso" class="acceso-aviso hidden" role="status"></p>
-        <label class="campo">
-          <span>Correo</span>
-          <input id="acceso-correo" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" />
-        </label>
-        <label class="campo">
-          <span>Contraseña</span>
-          <span class="campo-con-boton">
-            <input id="acceso-clave" name="password" type="password" required autocomplete="current-password" />
-            <button id="acceso-ver-clave" class="boton-icono" type="button" aria-label="Mostrar la contraseña" aria-pressed="false"></button>
-          </span>
-        </label>
-        <label class="casilla">
-          <input id="acceso-recordar" name="recordar" type="checkbox" />
-          <span>Mantener la sesión abierta en este equipo</span>
-        </label>
-        <p id="acceso-error" class="aviso-error hidden" role="alert"></p>
-        <button class="boton ancho" type="submit">Ingresar</button>
-        <p class="acceso-ayuda">¿Olvidaste tu contraseña? Pídele a administración que te la cambie.</p>
-      </form>
-    </main>
-
-    <div class="portal" id="portal">
-      <header class="banda">
-        <a class="banda-marca" href="#/inicio" aria-label="Portal de Solicitudes, ir al inicio">
-          <img src="/v/__APP_VER__/assets/portal-logo.svg" width="32" height="32" alt="" />
-          <strong><span class="solo-pc">Portal de </span>Solicitudes</strong>
-        </a>
-        <button id="btn-empresa" class="banda-empresa hidden" type="button" aria-haspopup="menu" aria-expanded="false"></button>
-        <button id="btn-buscar" class="banda-buscar" type="button" aria-label="Buscar" title="Buscar"></button>
-        <nav id="nav-principal" class="banda-nav" aria-label="Secciones"></nav>
-        <div class="banda-pie solo-pc">
-          <button id="btn-asistente" class="banda-boton" type="button" aria-label="PumAI, asistente del portal" title="PumAI, asistente del portal"></button>
-          <button id="btn-avisos" class="banda-boton" type="button" aria-label="Avisos" title="Avisos"></button>
-          <button id="btn-cuenta" class="banda-cuenta" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Tu cuenta"></button>
+    <section id="login-screen" class="login-screen">
+      <!-- Sin video ni animaciones de fondo: el video pesaba 4 MB (lento con
+           mala senal en faena) y el paisaje animado dejaba un ciclo de
+           animacion corriendo para siempre en el computador. -->
+      <div class="login-shell">
+      <aside class="login-brand" aria-hidden="true">
+        <div class="login-brand-mark">
+          <img src="/assets/portal-logo.svg" alt="" class="login-brand-logo" />
+          <span>Portal de Solicitudes</span>
         </div>
-      </header>
-      <div id="franja-conexion" class="franja hidden" role="status"></div>
-      <main id="contenido" class="contenido" tabindex="-1"></main>
-      <nav id="barra" class="barra" aria-label="Secciones"></nav>
+        <div class="login-brand-copy">
+          <p class="login-brand-kicker">Portal operativo</p>
+          <h2>Los pedidos de faena, en un solo lugar.</h2>
+          <p>Solicita productos, sigue el despacho y confirma la recepción, incluso con poca señal.</p>
+        </div>
+        <svg class="login-brand-ridge" viewBox="0 0 640 170" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <path class="login-ridge-far" d="M0 170 L0 82 C32 82 32 76 64 76 C96 76 96 95 128 95 C160 95 160 73 192 73 C224 73 224 90 256 90 C288 90 288 84 320 84 C352 84 352 72 384 72 C416 72 416 89 448 89 C480 89 480 71 512 71 C544 71 544 86 576 86 C608 86 608 73 640 73 L640 170 Z"/>
+          <path class="login-ridge-near" d="M0 170 L0 150 L-1 150 L10 103 L21 150 L29 150 L39 109 L49 150 L69 150 L78 99 L87 150 L96 150 L107 115 L118 150 L120 150 L128 112 L137 150 L149 150 L158 92 L166 150 L181 150 L190 97 L199 150 L211 150 L219 114 L227 150 L235 150 L244 96 L253 150 L265 150 L274 98 L284 150 L293 150 L303 92 L314 150 L322 150 L332 99 L341 150 L359 150 L368 94 L377 150 L389 150 L398 112 L408 150 L415 150 L425 111 L434 150 L435 150 L446 96 L456 150 L472 150 L481 90 L490 150 L501 150 L511 98 L521 150 L526 150 L538 91 L549 150 L559 150 L567 96 L575 150 L587 150 L599 97 L610 150 L620 150 L629 107 L638 150 L640 150 L640 170 Z"/>
+        </svg>
+      </aside>
+
+      <!-- Tarjeta de acceso -->
+      <div class="login-card">
+        <img src="/assets/portal-logo.svg" alt="Portal de Solicitudes" class="brand-logo login-logo" />
+        <h1>Portal de Solicitudes</h1>
+        <p>Gestión de solicitudes operativas</p>
+
+        <form id="login-form">
+
+          <div class="lf-field">
+            <input id="email" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder=" " />
+            <label for="email">Email</label>
+          </div>
+
+          <div class="lf-field lf-has-action">
+            <input id="password" name="password" type="password" required placeholder=" " />
+            <label for="password">Contraseña</label>
+            <button id="toggle-password-btn" class="field-toggle-btn" type="button">Mostrar</button>
+          </div>
+
+          <label class="toggle-label toggle-card login-toggle-card" for="remember-session">
+            <input id="remember-session" name="remember_session" type="checkbox" />
+            <span>
+              <strong>Mantener sesión iniciada</strong>
+              <small>Guarda la sesión en este dispositivo hasta cerrar sesión manualmente.</small>
+            </span>
+          </label>
+
+          <button type="submit">Ingresar al portal</button>
+          <p id="login-error" class="text-error hidden"></p>
+          <small class="login-help">
+            ¿Olvidaste tu contraseña? Un administrador o supervisor puede restablecerla desde Usuarios.
+          </small>
+          <small class="login-version">v__APP_VER__</small>
+        </form>
+      </div>
+      </div>
+
+    </section>
+
+    <div id="portal-screen" class="portal-layout hidden">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <img id="sidebar-logo" src="/assets/portal-logo.svg" alt="Portal de Solicitudes" class="brand-logo sidebar-logo" />
+          <h2>Portal de Solicitudes</h2>
+          <p id="user-badge">-</p>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebar-nav">
+          <!-- Iconos de trazo en vez de emojis: los emojis se dibujan distinto en
+               cada telefono y no toman el color del texto. -->
+          <button class="nav-item active" data-view="dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span> Dashboard</button>
+          <button class="nav-item" data-view="solicitudes"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg></span> Solicitudes</button>
+          <button class="nav-item" data-view="reportes"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16V7"/></svg></span> Reportes</button>
+          <button class="nav-item" data-view="usuarios"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Usuarios</button>
+          <button class="nav-item" data-view="powerbi"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></span> Power BI</button>
+        </nav>
+
+        <!-- Empresa activa. Maule Norte y Forest Saint son dos empresas: lo que
+             se elige aquí manda en solicitudes, dashboard, reportes y alertas. -->
+        <section id="empresa-switch" class="empresa-switch hidden" aria-label="Empresa">
+          <p class="empresa-switch-title">Empresa</p>
+          <div id="empresa-switch-list" class="empresa-switch-list" role="group"></div>
+        </section>
+
+        <a href="https://app.mydatascope.com/" target="_blank" rel="noopener noreferrer" class="datascope-btn" id="datascope-btn">
+          <svg width="18" height="18" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- arco exterior izquierdo -->
+            <path d="M38 8 C10 8 6 92 38 92" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/>
+            <!-- arco exterior derecho -->
+            <path d="M62 8 C90 8 94 92 62 92" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/>
+            <!-- arco medio izquierdo -->
+            <path d="M42 24 C24 24 22 76 42 76" stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none"/>
+            <!-- arco medio derecho -->
+            <path d="M58 24 C76 24 78 76 58 76" stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none"/>
+            <!-- anillo interior -->
+            <circle cx="50" cy="50" r="11" stroke="currentColor" stroke-width="7.5" fill="none"/>
+            <!-- punto central -->
+            <circle cx="50" cy="50" r="5" fill="currentColor"/>
+          </svg>
+          DataScope
+        </a>
+        <button id="help-btn" class="help-btn" type="button">Cómo usar</button>
+        <button id="sidebar-install-btn" class="sidebar-install-btn hidden" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg> Instalar app</button>
+        <button id="logout-btn" class="logout-btn">Cerrar sesión</button>
+      </aside>
+      <button id="sidebar-overlay" class="sidebar-overlay hidden" type="button" aria-label="Cerrar menu"></button>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <div class="topbar-main">
+            <div class="topbar-heading">
+              <h3 id="page-title">Dashboard</h3>
+              <p id="page-subtitle">Solicitudes operativas y seguimiento</p>
+            </div>
+            <div class="global-search" id="global-search">
+              <label class="sr-only" for="global-search-input">Busqueda global</label>
+              <input
+                id="global-search-input"
+                type="search"
+                placeholder="Buscar solicitud, usuario o repuesto"
+                autocomplete="off"
+              />
+              <div id="global-search-results" class="global-search-results hidden"></div>
+            </div>
+            <div class="topbar-actions">
+              <button id="install-app-btn" class="topbar-action hidden" type="button">
+                Instalar app
+              </button>
+              <button id="novedades-btn" class="topbar-action topbar-novedades-btn" type="button" aria-label="Novedades del portal">
+                <span class="topbar-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6l-5 4H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+                <span class="topbar-action-label">Novedades</span>
+                <span id="novedades-badge" class="alert-badge hidden">0</span>
+              </button>
+              <button id="feedback-btn" class="topbar-action topbar-feedback-btn" type="button" aria-label="Enviar idea o reporte">
+                <span class="topbar-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.2 1.1 2V16h5v-.2c0-.8.4-1.5 1.1-2A6 6 0 0 0 12 3Z"/></svg></span>
+                <span class="topbar-action-label">Feedback</span>
+                <span id="feedback-badge" class="alert-badge hidden">0</span>
+              </button>
+              <button id="alerts-btn" class="topbar-action topbar-alert-btn" type="button" aria-label="Alertas">
+                <span class="topbar-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+                <span class="topbar-action-label">Alertas</span>
+                <span id="alerts-badge" class="alert-badge hidden">0</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <section id="view-container" class="view-container"></section>
+      </main>
     </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Asistente IA flotante (PumAI) -->
+    <button
+      id="ai-assistant-btn"
+      class="ai-fab hidden"
+      type="button"
+      aria-label="Abrir PumAI"
+      aria-expanded="false"
+      aria-controls="ai-assistant-drawer"
+    >
+      <svg class="ai-fab-puma" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Cuerpo/cabeza puma -->
+        <ellipse cx="18" cy="22" rx="9" ry="8" fill="#d4874a"/>
+        <!-- Orejas -->
+        <polygon points="10,16 7,9 14,14" fill="#d4874a"/>
+        <polygon points="26,16 29,9 22,14" fill="#d4874a"/>
+        <polygon points="10.5,15.5 8.5,10.5 13.5,14.5" fill="#f5b07a"/>
+        <polygon points="25.5,15.5 27.5,10.5 22.5,14.5" fill="#f5b07a"/>
+        <!-- Cara -->
+        <ellipse cx="18" cy="23" rx="7" ry="6" fill="#f0a060"/>
+        <!-- Hocico -->
+        <ellipse cx="18" cy="25.5" rx="3.5" ry="2.5" fill="#f5c898"/>
+        <circle cx="16.5" cy="24.5" r="1.5" fill="#222" opacity="0.85"/>
+        <circle cx="19.5" cy="24.5" r="1.5" fill="#222" opacity="0.85"/>
+        <path d="M16.5 26.5 Q18 27.5 19.5 26.5" stroke="#a0522d" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+        <!-- Nariz -->
+        <ellipse cx="18" cy="25" rx="1.2" ry="0.8" fill="#b05030"/>
+        <!-- Casco de faena -->
+        <path d="M9 19 Q9 12 18 11 Q27 12 27 19 Z" fill="#f5c200"/>
+        <rect x="8" y="18.5" width="20" height="2.5" rx="1.2" fill="#e0a800"/>
+        <rect x="14" y="11.5" width="8" height="2" rx="1" fill="#e0a800"/>
+      </svg>
+      <span class="ai-fab-label">PumAI</span>
+    </button>
+
+    <div id="ai-assistant-drawer" class="ai-drawer" role="dialog" aria-label="PumAI asistente" aria-modal="false">
+      <div id="ai-resize-handle" class="ai-resize-handle" title="Arrastra para ajustar tamaño"></div>
+      <header class="ai-drawer-head">
+        <div class="ai-drawer-title-wrap">
+          <div class="ai-drawer-avatar" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <ellipse cx="20" cy="24" rx="10" ry="9" fill="#d4874a"/>
+              <polygon points="11,17 8,9 15,15" fill="#d4874a"/>
+              <polygon points="29,17 32,9 25,15" fill="#d4874a"/>
+              <polygon points="11.5,16.5 9,11 14.5,15.5" fill="#f5b07a"/>
+              <polygon points="28.5,16.5 31,11 25.5,15.5" fill="#f5b07a"/>
+              <ellipse cx="20" cy="25" rx="8" ry="7" fill="#f0a060"/>
+              <ellipse cx="20" cy="27.5" rx="4" ry="3" fill="#f5c898"/>
+              <circle cx="17.5" cy="26" r="1.8" fill="#222" opacity="0.85"/>
+              <circle cx="22.5" cy="26" r="1.8" fill="#222" opacity="0.85"/>
+              <circle cx="18" cy="25.6" r="0.6" fill="#fff" opacity="0.5"/>
+              <circle cx="23" cy="25.6" r="0.6" fill="#fff" opacity="0.5"/>
+              <path d="M17.5 29 Q20 30.5 22.5 29" stroke="#a0522d" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+              <ellipse cx="20" cy="27" rx="1.4" ry="1" fill="#b05030"/>
+              <path d="M9.5 21 Q9.5 12.5 20 11.5 Q30.5 12.5 30.5 21 Z" fill="#f5c200"/>
+              <rect x="8.5" y="20.5" width="23" height="3" rx="1.5" fill="#e0a800"/>
+              <rect x="15" y="12" width="10" height="2.5" rx="1.2" fill="#e0a800"/>
+            </svg>
+          </div>
+          <div>
+            <strong>PumAI</strong>
+            <p class="ai-drawer-subtitle">Tu asistente del portal</p>
+          </div>
+        </div>
+        <button id="ai-assistant-close" class="icon-btn icon-btn-close" type="button" aria-label="Cerrar PumAI"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div id="ai-assistant-messages" class="ai-messages" role="log" aria-live="polite"></div>
+      <form id="ai-assistant-form" class="ai-composer" autocomplete="off">
+        <textarea
+          id="ai-assistant-input"
+          class="ai-input"
+          placeholder="Escribe tu pregunta..."
+          rows="1"
+          aria-label="Escribe tu pregunta al asistente"
+        ></textarea>
+        <button id="ai-assistant-send" class="ai-send-btn" type="submit" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>
+        </button>
+      </form>
+    </div>
+
+    <!-- Modal Novedades -->
+    <div id="novedades-modal" class="modal hidden">
+      <div class="modal-backdrop" data-close="true"></div>
+      <section class="modal-content modal-compact novedades-modal-sheet">
+        <header class="modal-header">
+          <div>
+            <h4>Novedades del portal</h4>
+            <p class="muted-text">Últimas actualizaciones y mejoras.</p>
+          </div>
+          <button id="novedades-close-btn" class="icon-btn icon-btn-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </header>
+
+        <!-- Formulario publicar (solo ADMIN) -->
+        <div id="novedades-form-wrap" class="hidden">
+          <form id="novedades-form" class="novedades-form">
+            <div class="novedades-tipo-row">
+              <label class="feedback-tipo-opt">
+                <input type="radio" name="nov_tipo" value="feature" checked>
+                <span>Nueva función</span>
+              </label>
+              <label class="feedback-tipo-opt">
+                <input type="radio" name="nov_tipo" value="mejora">
+                <span>Mejora</span>
+              </label>
+              <label class="feedback-tipo-opt">
+                <input type="radio" name="nov_tipo" value="fix">
+                <span>Corrección</span>
+              </label>
+            </div>
+            <input id="novedades-titulo" class="form-input" type="text" placeholder="Título de la novedad" maxlength="120" required />
+            <textarea id="novedades-desc" class="feedback-textarea" rows="3" placeholder="Describe qué cambió o se agregó…" maxlength="1000" required></textarea>
+            <div id="novedades-form-error" class="form-error-msg hidden"></div>
+            <div class="actions-inline">
+              <button type="button" id="novedades-cancel-btn" class="action-btn secondary">Cancelar</button>
+              <button type="submit" id="novedades-submit-btn" class="action-btn">Publicar</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="novedades-list" class="novedades-list"></div>
+
+        <button id="novedades-add-btn" class="action-btn admin-only hidden novedades-add-btn" type="button">
+          + Publicar novedad
+        </button>
+      </section>
+    </div>
+
+    <!-- Modal Feedback -->
+    <div id="feedback-modal" class="modal hidden">
+      <div class="modal-backdrop" data-close-feedback="true"></div>
+      <section class="modal-content modal-compact feedback-modal-sheet">
+        <header class="modal-header">
+          <div>
+            <h4>Enviar idea o reporte</h4>
+            <p class="muted-text">Tu opinión ayuda a mejorar el portal.</p>
+          </div>
+          <button id="feedback-close-btn" class="icon-btn icon-btn-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </header>
+
+        <!-- Tabs enviar / ver (ADMIN) -->
+        <div id="feedback-tabs" class="feedback-tabs">
+          <button class="feedback-tab active" data-tab="send" type="button">Enviar</button>
+          <button class="feedback-tab admin-only hidden" data-tab="list" type="button">Recibidos <span id="feedback-unread-chip" class="mini-chip hidden">0</span></button>
+        </div>
+
+        <!-- Panel enviar -->
+        <div id="feedback-panel-send" class="feedback-panel">
+          <form id="feedback-form">
+            <div class="feedback-tipo-row">
+              <label class="feedback-tipo-opt">
+                <input type="radio" name="feedback_tipo" value="idea" checked />
+                <span>Idea o mejora</span>
+              </label>
+              <label class="feedback-tipo-opt">
+                <input type="radio" name="feedback_tipo" value="error" />
+                <span>Reportar un error</span>
+              </label>
+            </div>
+            <label class="form-label" for="feedback-titulo">Título</label>
+            <input id="feedback-titulo" class="form-input" type="text" maxlength="120" placeholder="Ej: Agregar filtro por fecha" required />
+            <label class="form-label" for="feedback-desc">Descripción</label>
+            <textarea id="feedback-desc" class="form-input feedback-textarea" maxlength="1000" rows="4" placeholder="Describe tu idea o el error con el mayor detalle posible..." required></textarea>
+            <div id="feedback-form-error" class="form-error hidden"></div>
+            <button id="feedback-submit-btn" class="btn feedback-submit-btn" type="submit">Enviar</button>
+          </form>
+        </div>
+
+        <!-- Panel lista (ADMIN) -->
+        <div id="feedback-panel-list" class="feedback-panel hidden">
+          <div id="feedback-list" class="feedback-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="alerts-modal" class="modal hidden">
+      <div class="modal-backdrop" data-close="true"></div>
+      <section class="modal-content modal-compact alerts-modal-sheet">
+        <header class="modal-header">
+          <span class="alerts-modal-handle" aria-hidden="true"></span>
+          <div>
+            <h4>Alertas y novedades</h4>
+            <p class="muted-text">Mensajes y cambios recientes del portal.</p>
+          </div>
+          <button id="alerts-close-btn" class="icon-btn icon-btn-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div class="section-head compact-head">
+          <span id="alerts-status" class="mini-chip active">Sin cargar</span>
+          <button id="alerts-refresh-btn" class="action-btn secondary" type="button">
+            Actualizar
+          </button>
+        </div>
+        <section class="push-settings-card" aria-label="Notificaciones en este celular">
+          <div class="push-settings-copy">
+            <strong>Notificaciones en este celular</strong>
+            <p id="push-status-text" class="muted-text">Revisa el estado de activación y prueba un aviso real.</p>
+          </div>
+          <div class="push-settings-meta">
+            <span id="push-device-chip" class="mini-chip">Sin revisar</span>
+          </div>
+          <div class="push-settings-actions">
+            <button id="push-enable-btn" class="action-btn" type="button">Activar</button>
+            <button id="push-test-btn" class="action-btn secondary" type="button">Probar aviso</button>
+            <button id="push-disable-btn" class="action-btn secondary" type="button">Desactivar</button>
+          </div>
+        </section>
+        <div id="alerts-list" class="alert-feed"></div>
+      </section>
+    </div>
+
+    <!-- Modal cola offline -->
+    <div id="offline-queue-modal" class="modal hidden">
+      <div class="modal-backdrop" data-close-queue="true"></div>
+      <section class="modal-content modal-compact offline-queue-sheet">
+        <header class="modal-header">
+          <div>
+            <h4>Acciones pendientes</h4>
+            <p class="muted-text">Se enviarán al reconectarse a internet.</p>
+          </div>
+          <button id="offline-queue-close-btn" class="icon-btn icon-btn-close" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </header>
+        <div id="offline-queue-list" class="offline-queue-list"></div>
+      </section>
+    </div>
+
+    <script type="module" src="/app.js?v=__APP_VER__"></script>
   </body>
 </html>

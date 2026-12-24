@@ -87,13 +87,6 @@ async function ensureSchema() {
     ADD COLUMN IF NOT EXISTS client_request_id TEXT
   `);
 
-  // En la base de produccion esta columna se agrego a mano. Se declara aca para
-  // que una base nueva nazca completa.
-  await pg.query(`
-    ALTER TABLE solicitudes
-    ADD COLUMN IF NOT EXISTS archivado BOOLEAN NOT NULL DEFAULT FALSE
-  `);
-
   await pg.query(`
     ALTER TABLE solicitud_items
     ADD COLUMN IF NOT EXISTS client_request_id TEXT

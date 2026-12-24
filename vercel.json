@@ -26,9 +26,8 @@
       "dest": "backend/server.js"
     },
     {
-      "src": "/v/[^/]+/(css|js|views|assets)/(.*)",
-      "headers": { "cache-control": "public, max-age=31536000, immutable" },
-      "dest": "/frontend/$1/$2"
+      "src": "/(app\\.js|style\\.css)",
+      "dest": "/frontend/$1"
     },
     {
       "src": "/(manifest\\.webmanifest|sw\\.js)",
@@ -37,6 +36,14 @@
     {
       "src": "/assets/(.*)",
       "dest": "/frontend/assets/$1"
+    },
+    {
+      "src": "/js/(.*)",
+      "dest": "/frontend/js/$1"
+    },
+    {
+      "src": "/views/(.*)",
+      "dest": "/frontend/views/$1"
     },
     {
       "src": "/$",

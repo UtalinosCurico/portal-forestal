@@ -133,7 +133,7 @@ test("detecta sobredispersion cuando la demanda es erratica", () => {
 
   assert.ok(pareja.razon < 1.5, `pareja dio ${pareja.razon}`);
   assert.ok(erratica.razon > 1.5, `erratica dio ${erratica.razon}`);
-  assert.match(erratica.interpretacion, /simulación/);
+  assert.match(erratica.interpretacion, /simulacion/);
 });
 
 test("el histograma cubre todas las iteraciones", () => {
