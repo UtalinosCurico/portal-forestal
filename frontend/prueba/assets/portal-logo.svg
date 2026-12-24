@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Portal de Solicitudes">
+  <!-- La marca del portal: una solicitud, un pino y el visto de lista.
+       Es la misma para todos a proposito: no lleva el nombre ni el color de
+       ninguna empresa. Los PNG de esta carpeta salen de este dibujo. -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#33687a"/><stop offset="1" stop-color="#142d3a"/></linearGradient>
+    <linearGradient id="hoja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe9ec"/></linearGradient>
+    <linearGradient id="visto" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc85a"/><stop offset="1" stop-color="#ee9422"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#fondo)"/>
+  <g>
+    <rect x="164" y="72" width="246" height="330" rx="36" fill="#8dbac3" opacity=".42" transform="rotate(9 287 237)"/>
+    <path d="M136 74h166l88 88v232a38 38 0 0 1-38 38H136a38 38 0 0 1-38-38V112a38 38 0 0 1 38-38z" fill="url(#hoja)"/>
+    <path d="M302 74l88 88h-54a34 34 0 0 1-34-34z" fill="#a9c6cc"/>
+    <path d="M222 138l-54 84h22l-36 60h24l-50 82h80v32h14z" fill="#2f9488"/>
+    <path d="M222 138l54 84h-22l36 60h-24l50 82h-80v32h-14z" fill="#17605f"/>
+    <circle cx="374" cy="378" r="92" fill="#1a3b48"/>
+    <circle cx="374" cy="378" r="74" fill="url(#visto)"/>
+    <path d="M339 380l26 26 45-51" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

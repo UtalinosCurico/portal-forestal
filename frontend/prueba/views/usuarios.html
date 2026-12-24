@@ -1,0 +1,24 @@
+<div class="pagina usuarios">
+  <header class="encabezado">
+    <div>
+      <h1>Usuarios</h1>
+      <p id="usu-lugar"></p>
+    </div>
+    <button class="boton hidden" type="button" id="usu-nuevo">Nuevo usuario</button>
+  </header>
+
+  <p class="aviso-nota hidden" id="usu-bloqueo"></p>
+
+  <section>
+    <div class="usu-barra">
+      <label class="buscador">
+        <span class="sr-only">Buscar persona</span>
+        <input type="search" id="usu-buscar" placeholder="Nombre, correo o equipo" autocomplete="off" enterkeyhint="search" />
+      </label>
+      <label class="sr-only" for="usu-rol">Rol</label>
+      <select id="usu-rol"></select>
+      <div class="segmentado" id="usu-cuentas" role="group" aria-label="Qué cuentas ver"></div>
+    </div>
+    <div id="usu-lista"><div class="cargando"><i></i><i></i><i></i></div></div>
+  </section>
+</div>

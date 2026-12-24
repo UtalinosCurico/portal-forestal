@@ -1,0 +1,10 @@
+{
+  "name": "zona-de-prueba",
+  "private": true,
+  "description": "Herramientas para armar frontend/prueba. No se usan en el portal.",
+  "devDependencies": {
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.0",
+    "sql.js": "1.17.0"
+  }
+}

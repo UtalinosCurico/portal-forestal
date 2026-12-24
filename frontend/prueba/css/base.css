@@ -1,0 +1,240 @@
+/* Lo que comparte todo el portal: la letra, los colores y las medidas.
+   Los colores se escriben solo aca. El resto de las hojas usa las variables,
+   asi la empresa cambia de color entera con un atributo en <html>. */
+
+@font-face {
+  font-family: "Manrope";
+  src: url("../assets/fuentes/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Neutros */
+  --texto: #15191c;
+  --texto-2: #39424a;
+  --texto-suave: #5b6670;
+  --linea: #e4e8eb;
+  --linea-fuerte: #cbd3d9;
+  --fondo: #eff2f3;
+  --fondo-2: #e3e8ea;
+  --superficie: #ffffff;
+
+  /* Sin empresa (el ingreso): pizarra, el color del logo */
+  --banda: #26353f;
+  --boton: #2f4a5b;
+  --boton-hondo: #243b49;
+  --acento: #3f6a85;
+  --acento-texto: #2f5870;
+  --acento-suave: #e9f0f4;
+  --acento-linea: #c6d6e0;
+
+  /* Estados: siempre letra oscura sobre fondo claro, para leerlos al sol */
+  --pendiente: #fdf0d8;
+  --pendiente-texto: #7d4a00;
+  --pendiente-punto: #d98a1c;
+  --gestion: #e5eefb;
+  --gestion-texto: #1b4b90;
+  --gestion-punto: #3a78d0;
+  --despacho: #dcf2f3;
+  --despacho-texto: #0a565f;
+  --despacho-punto: #1497a5;
+  --listo: #e0f2e8;
+  --listo-texto: #165c38;
+  --listo-punto: #2f9d62;
+  --mal: #fbe6e6;
+  --mal-texto: #982424;
+  --mal-punto: #cf4141;
+  --mal-solido: #b32d2d;
+  --neutro: #e9edef;
+  --neutro-texto: #47525b;
+  --neutro-punto: #8a96a0;
+
+  /* Medidas */
+  --radio: 9px;
+  --radio-grande: 16px;
+  --sombra-tarjeta: 0 1px 2px rgb(16 24 32 / 0.06), 0 3px 12px rgb(16 24 32 / 0.05);
+  --sombra: 0 10px 34px rgb(16 24 32 / 0.16), 0 2px 6px rgb(16 24 32 / 0.08);
+  --alto-control: 40px;
+  --alto-banda: 0px;
+  --ancho-menu: 236px;
+  --alto-barra: 0px;
+  --movimiento: 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-empresa="MAULE_NORTE"] {
+  --banda: #17352b;
+  --boton: #1f6b4a;
+  --boton-hondo: #17543a;
+  --acento: #2f7d5a;
+  --acento-texto: #1c6143;
+  --acento-suave: #e8f3ed;
+  --acento-linea: #bfdccc;
+}
+
+[data-empresa="FOREST_SAINT"] {
+  --banda: #2d2249;
+  --boton: #5f3aa0;
+  --boton-hondo: #4b2c83;
+  --acento: #6b43ad;
+  --acento-texto: #553193;
+  --acento-suave: #f2ecfb;
+  --acento-linea: #d8caf0;
+}
+
+/* Con menos ancho el menu del costado queda en sus iconos. */
+@media (max-width: 1199px) {
+  :root {
+    --ancho-menu: 76px;
+  }
+}
+
+@media (max-width: 999px) {
+  :root {
+    --alto-control: 46px;
+    --alto-banda: 52px;
+    --alto-barra: 60px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color: var(--texto);
+  background: var(--fondo);
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--linea-fuerte) transparent;
+}
+
+body {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--acento-texto);
+}
+
+img,
+svg {
+  display: block;
+  flex: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+hr {
+  height: 1px;
+  margin: 6px 0;
+  border: 0;
+  background: var(--linea);
+}
+
+time,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+main:focus-visible,
+section:focus-visible {
+  outline: none;
+}
+
+::selection {
+  background: var(--acento-linea);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- La estructura fija del portal. Lo demas lo arma js/nucleo/arranque.js.
+
+     prueba lo reemplaza el servidor por la version publicada. Va dentro de
+     la direccion (/v/<version>/...) para que cada version tenga sus propios
+     archivos: se guardan en el equipo para siempre y nunca se mezclan los de una
+     version con los de otra. -->
+<html lang="es" data-app-version="prueba" data-sesion="abriendo">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Portal de Solicitudes</title>
+    <meta name="theme-color" content="#26353f" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Solicitudes" />
+    <link rel="icon" type="image/png" href="/prueba/assets/portal-icon-192.png" />
+    <link rel="apple-touch-icon" href="/prueba/assets/portal-icon-180.png" />
+    <link rel="preload" href="/prueba/assets/fuentes/manrope.woff2" as="font" type="font/woff2" crossorigin />
+
+    <link rel="stylesheet" href="/prueba/css/base.css" />
+    <link rel="stylesheet" href="/prueba/css/piezas.css" />
+    <link rel="stylesheet" href="/prueba/css/marco.css" />
+    <link rel="stylesheet" href="/prueba/css/solicitudes.css" />
+    <link rel="stylesheet" href="/prueba/css/inicio.css" />
+    <link rel="stylesheet" href="/prueba/css/reportes.css" />
+    <link rel="stylesheet" href="/prueba/css/otras.css" />
+
+    <!-- Se piden todos juntos. Sin esta lista el navegador los descubre de a
+         uno, siguiendo los import, y con mala señal cada vuelta se nota.
+         salubridadCodigo.test.js revisa que no falte ninguno. -->
+    <!-- modulos -->
+    <link rel="modulepreload" href="/prueba/js/compartido/coincidencias.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/dialogo.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/dispositivo.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/dom.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/estados.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/fechas.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/graficos.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/humanizar.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/iconos.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/menu.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/predictivo.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/texto.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/unidades.js" />
+    <link rel="modulepreload" href="/prueba/js/compartido/ventanas.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/acceso.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/api.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/avisos.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/buscador.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/cola.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/conexion.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/empresa.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/estado.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/eventos.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/fallos.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/instalacion.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/marco.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/mensajes.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/navegacion.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/pulso.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/push.js" />
+    <link rel="modulepreload" href="/prueba/js/nucleo/sesion.js" />
+    <!-- /modulos -->
+    <link rel="stylesheet" href="/prueba/zona/zona.css?v=202612241502" />
+    <script defer src="/prueba/zona/servidor.js?v=202612241502"></script>
+    <script type="module" src="/prueba/zona/entrar.js?v=202612241502"></script>
+  </head>
+
+  <body>
+    <div class="zona-barra" id="zona-barra" role="region" aria-label="Zona de prueba">
+      <p><strong>Zona de prueba</strong> <span>Aquí no se envía nada.</span></p>
+      <button class="zona-opinar" id="zona-opinar" type="button">Dar mi opinión</button>
+      <a href="/web">Volver al portal</a>
+    </div>
+
+    <dialog class="zona-ventana" id="zona-ventana" aria-labelledby="zona-titulo">
+      <form id="zona-form">
+        <h2 id="zona-titulo">¿Qué le parece este formato?</h2>
+        <fieldset>
+          <legend>¿Cuál prefiere?</legend>
+          <label><input type="radio" name="prefiere" value="Prefiere el nuevo" required /><span>El nuevo</span></label>
+          <label><input type="radio" name="prefiere" value="Prefiere el actual" /><span>El actual</span></label>
+          <label><input type="radio" name="prefiere" value="Le da lo mismo" /><span>Me da lo mismo</span></label>
+        </fieldset>
+        <label class="zona-campo">Qué le gusta
+          <textarea name="gusta" rows="3" maxlength="450"></textarea>
+        </label>
+        <label class="zona-campo">Qué no le gusta o cambiaría
+          <textarea name="cambiaria" rows="3" maxlength="450"></textarea>
+        </label>
+        <p class="zona-error" id="zona-error" role="alert"></p>
+        <div class="zona-botones">
+          <button class="boton suave" id="zona-cerrar" type="button">Cancelar</button>
+          <button class="boton" type="submit">Enviar opinión</button>
+        </div>
+      </form>
+      <div class="zona-gracias" id="zona-gracias" hidden>
+        <h2>Gracias por su opinión</h2>
+        <p>Ya la recibió administración.</p>
+        <button class="boton" id="zona-listo" type="button">Seguir probando</button>
+      </div>
+    </dialog>
+
+    <dialog class="zona-ventana" id="zona-pedido" aria-labelledby="zona-pedido-titulo">
+      <h2 id="zona-pedido-titulo">Esta solicitud es de prueba</h2>
+      <p>No llegó a nadie. Si la necesita de verdad, ingrésela en el portal.</p>
+      <form class="zona-botones" method="dialog">
+        <a class="boton suave" href="/web">Volver al portal</a>
+        <button class="boton">Seguir probando</button>
+      </form>
+    </dialog>
+
+    <div class="arranque" role="status">
+      <img src="/prueba/assets/portal-logo.svg" width="64" height="64" alt="" />
+      <p id="arranque-texto">Abriendo el portal…</p>
+      <a href="/prueba">Está demorando. Volver a intentar</a>
+    </div>
+
+    <main class="acceso" id="acceso">
+      <form class="acceso-caja" id="acceso-form">
+        <img src="/prueba/assets/portal-logo.svg" width="60" height="60" alt="" />
+        <h1>Portal de Solicitudes</h1>
+        <p id="acceso-aviso" class="acceso-aviso hidden" role="status"></p>
+        <label class="campo">
+          <span>Correo</span>
+          <input id="acceso-correo" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" />
+        </label>
+        <label class="campo">
+          <span>Contraseña</span>
+          <span class="campo-con-boton">
+            <input id="acceso-clave" name="password" type="password" required autocomplete="current-password" />
+            <button id="acceso-ver-clave" class="boton-icono" type="button" aria-label="Mostrar la contraseña" aria-pressed="false"></button>
+          </span>
+        </label>
+        <label class="casilla">
+          <input id="acceso-recordar" name="recordar" type="checkbox" />
+          <span>Mantener la sesión abierta en este equipo</span>
+        </label>
+        <p id="acceso-error" class="aviso-error hidden" role="alert"></p>
+        <button class="boton ancho" type="submit">Ingresar</button>
+        <p class="acceso-ayuda">¿Olvidaste tu contraseña? Pídele a administración que te la cambie.</p>
+      </form>
+    </main>
+
+    <div class="portal" id="portal">
+      <header class="banda">
+        <a class="banda-marca" href="#/inicio" aria-label="Portal de Solicitudes, ir al inicio">
+          <img src="/prueba/assets/portal-logo.svg" width="32" height="32" alt="" />
+          <strong><span class="solo-pc">Portal de </span>Solicitudes</strong>
+        </a>
+        <button id="btn-empresa" class="banda-empresa hidden" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+        <button id="btn-buscar" class="banda-buscar" type="button" aria-label="Buscar" title="Buscar"></button>
+        <nav id="nav-principal" class="banda-nav" aria-label="Secciones"></nav>
+        <div class="banda-pie solo-pc">
+          <button id="btn-asistente" class="banda-boton" type="button" aria-label="PumAI, asistente del portal" title="PumAI, asistente del portal"></button>
+          <button id="btn-avisos" class="banda-boton" type="button" aria-label="Avisos" title="Avisos"></button>
+          <button id="btn-cuenta" class="banda-cuenta" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Tu cuenta"></button>
+        </div>
+      </header>
+      <div id="franja-conexion" class="franja hidden" role="status"></div>
+      <main id="contenido" class="contenido" tabindex="-1"></main>
+      <nav id="barra" class="barra" aria-label="Secciones"></nav>
+    </div>
+  </body>
+</html>

@@ -146,6 +146,11 @@ function createApp() {
 
   app.get(["/web", "/index.html"], serveIndexWithVersion);
 
+  // Zona de prueba del formato nuevo: ver prueba/LEEME.md.
+  app.get("/prueba", (req, res) => {
+    res.sendFile(path.join(FRONTEND_DIR, "prueba", "index.html"));
+  });
+
   app.use(express.static(FRONTEND_DIR, { index: false }));
 
   app.use(notFoundHandler);

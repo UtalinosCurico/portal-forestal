@@ -686,6 +686,24 @@ button:disabled:hover {
   color: #daeeff;
 }
 
+.prueba-btn {
+  align-self: center;
+  justify-self: center;
+  width: fit-content;
+  margin: 0.65rem auto 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: #ffe9b8;
+  color: #4a2f00;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.prueba-btn:hover {
+  background: #ffdf99;
+}
+
 .help-btn {
   margin-top: 0.65rem;
   width: 100%;
@@ -6006,6 +6024,26 @@ tbody tr {
 
 /* El modal (z-index: 300) queda por encima del FAB (z-index: 200),
    así el FAB se oculta naturalmente detrás del backdrop cuando hay un modal abierto. */
+
+/* ── Aviso temporal para todos (js/aviso-temporal.js) ────────────────────────── */
+.aviso-temporal {
+  display: flex;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #ecd9ae;
+  border-radius: var(--radius-card);
+  background: #fff8e8;
+  color: #4a3510;
+}
+.aviso-temporal.hidden { display: none; }
+.aviso-temporal > div { flex: 1; }
+.aviso-temporal strong { font-size: 1.02rem; }
+.aviso-temporal p { margin: 0.3rem 0 0; font-size: 0.94rem; line-height: 1.45; }
+@media (max-width: 640px) {
+  .aviso-temporal { flex-direction: column; align-items: stretch; }
+}
 
 /* ── Offline banner ──────────────────────────────────────────────────────────── */
 .offline-banner {
